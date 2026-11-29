@@ -75,6 +75,13 @@ $router->post('/admin/orders', static function () use ($renderView): void {
     $renderView('admin/orders/index.php', 'SteamProject - Giỏ hàng và đơn hàng', 'admin.php');
 });
 
+$router->get('/admin/news', static function () use ($renderView): void {
+    $renderView('admin/news/index.php', 'SteamProject - Quản lý tin tức', 'admin.php');
+});
+$router->post('/admin/news', static function () use ($renderView): void {
+    $renderView('admin/news/index.php', 'SteamProject - Quản lý tin tức', 'admin.php');
+});
+
 $router->get('/admin/qa', static function () use ($renderView): void {
     $renderView('admin/qa/index.php', 'SteamProject - Q&A Moderation');
 });
@@ -126,6 +133,7 @@ $router->post('/mode', static function (): void {
         'register' => BASE_URL . '/register',
         'admin_products' => BASE_URL . '/admin/products',
         'admin_orders' => BASE_URL . '/admin/orders',
+        'admin_news' => BASE_URL . '/admin/news',
         'news' => BASE_URL . '/news',
         'news_detail' => BASE_URL . '/news/detail',
         'about' => BASE_URL . '/about',
