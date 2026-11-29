@@ -76,6 +76,10 @@ $pendingOrderCount = count(array_filter($allOrders, static fn(array $order): boo
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM14 4h6v4h-6zM14 11h6v9h-6zM4 14h7v6H4z"/></svg>
         <span>Sản phẩm</span>
       </a>
+      <a class="adminNavLink" href="/admin/news">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11v16H5zM16 8h3v10a2 2 0 0 1-2 2M8 8h5M8 12h5M8 16h3"/></svg>
+        <span>Tin tức</span>
+      </a>
       <a class="adminNavLink" href="/admin/qa">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/></svg>
         <span>Q&amp;A</span>
