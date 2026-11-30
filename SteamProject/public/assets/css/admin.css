@@ -1142,7 +1142,11 @@ body.adminBody,
     font-size: 11px;
 }
 
-.adminCellMain { min-width: 280px; }
+/* .adminCellMain { min-width: 280px; } */
+.adminCell1 {width: 50%;}
+.adminCell2 {width: 10%;}
+.adminCell3 {width: 10%;}
+.adminCell4 {width: 30%;}
 
 .adminCellTitle {
     display: inline-block;

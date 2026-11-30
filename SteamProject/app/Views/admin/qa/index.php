@@ -127,7 +127,7 @@ $stats = [
             <?php endforeach; ?>
         </nav>
 
-        <div class="adminPanelHeader adminCommerceHeader">
+        <div class="adminPanelHeader adminCatalogHeader">
             <div>
                 <h2 class="adminFormHeading">Câu hỏi (<?= count($questions) ?>)</h2>
                 <p>Câu hỏi ở trạng thái "<?= e($statuses[$tab]) ?>".</p>
@@ -142,7 +142,7 @@ $stats = [
                 <tbody>
                     <?php foreach ($questions as $qid => $q): ?>
                         <tr class="adminProductRow">
-                            <td class="adminCellMain">
+                            <td class="adminCell1">
                                 <a class="adminCellTitle" href="<?= e(BASE_URL) ?>/admin/qa/detail?id=<?= (int) $qid ?>"><?= e($q['title']) ?></a>
                                 <span class="adminCellMeta"><?= e($q['author']) ?> &middot; <?= e(format_date($q['date'])) ?></span>
                                 <p class="adminBodyText"><?= e($q['body']) ?></p>
@@ -152,9 +152,9 @@ $stats = [
                                     </div>
                                 <?php endif; ?>
                             </td>
-                            <td><?= count($q['answers']) ?></td>
-                            <td><?= qaStatusPill($q['status']) ?></td>
-                            <td><div class="adminRowActions"><?php qa_actions($q['status'], $qid, 0, $tab); ?></div></td>
+                            <td class="adminCell2"><?= count($q['answers']) ?></td>
+                            <td class="adminCell3"><?= qaStatusPill($q['status']) ?></td>
+                            <td class="adminCell4"><div class="adminRowActions"><?php qa_actions($q['status'], $qid, 0, $tab); ?></div></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -182,7 +182,7 @@ $stats = [
                 <tbody>
                     <?php foreach ($answers as $row): $a = $row['answer']; ?>
                         <tr class="adminProductRow">
-                            <td class="adminCellMain">
+                            <td class="adminCell1">
                                 <span class="adminCellMeta">
                                     Trong: <a class="adminCellLink" href="<?= e(BASE_URL) ?>/admin/qa/detail?id=<?= (int) $row['qid'] ?>"><?= e($row['question']['title']) ?></a>
                                 </span>
@@ -190,9 +190,9 @@ $stats = [
                                 <span class="adminCellMeta"><?= e(format_date($a['date'])) ?></span>
                                 <p class="adminBodyText"><?= e($a['body']) ?></p>
                             </td>
-                            <td><?= (int) $a['votes'] ?></td>
-                            <td><?= qaStatusPill($a['status']) ?></td>
-                            <td><div class="adminRowActions"><?php qa_actions($a['status'], $row['qid'], $a['id'] ?? 0, $tab); ?></div></td>
+                            <td class="adminCell2"><?= (int) $a['votes'] ?></td>
+                            <td class="adminCell3"><?= qaStatusPill($a['status']) ?></td>
+                            <td class="adminCell4"><div class="adminRowActions"><?php qa_actions($a['status'], $row['qid'], $a['id'] ?? 0, $tab); ?></div></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
