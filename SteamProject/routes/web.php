@@ -28,21 +28,15 @@ $renderAdminView = static function (string $view, string $title): void {
     $pageTitle = $title;
     ob_start();
     require BASE_PATH . '/app/Views/' . $view;
-    $content = ob_get_clean();
+    $adminContent = ob_get_clean();
+    $adminPage = $adminPage ?? $activeMenu ?? '';
+    $adminHeading = $adminHeading ?? $title;
+    $isAdmin = $isAdmin ?? isAdminUser();
     require BASE_PATH . '/app/Views/admin/layouts/main.php';
 };
 
 $renderStandaloneView = static function (string $view): void {
     require BASE_PATH . '/app/Views/' . $view;
-};
-
-$renderAdminView = static function (string $view, string $title): void {
-    ob_start();
-    require BASE_PATH . '/app/Views/' . $view;
-    $adminContent = ob_get_clean();
-
-    $pageTitle = $title;
-    require BASE_PATH . '/app/Views/admin/layouts/main.php';
 };
 
 $router->get('/', static function () use ($renderView): void {

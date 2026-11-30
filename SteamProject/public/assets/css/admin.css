@@ -1205,3 +1205,42 @@ a.adminCellTitle:hover,
 }
 .admin-preview { display: block; max-width: 200px; max-height: 100px; margin-top: 10px; border: 1px solid #e2e8f0; }
 .row-unread td { font-weight: 700; background: #f7f9fc; }
+
+/* Compatibility tokens used by the settings and contact pages. */
+.border-stroke { border-color: #e4e7ec; }
+.border-\[\#eee\] { border-color: #eee; }
+.border-\[1\.5px\] { border-width: 1.5px; }
+.bg-gray-2 { background-color: #f9fafb; }
+.bg-primary { background-color: #465fff; }
+.text-primary { color: #465fff; }
+.focus\:border-primary:focus { border-color: #465fff; }
+.hover\:bg-opacity-90:hover { opacity: .9; }
+.bg-success { background-color: #12b76a; }
+.text-success { color: #027a48; }
+.bg-success.bg-opacity-10,
+.bg-success.text-success { background-color: #ecfdf3; }
+.bg-danger { background-color: #d92d20; }
+.text-danger { color: #b42318; }
+.bg-danger.bg-opacity-10,
+.bg-danger.text-danger { background-color: #fef3f2; }
+.bg-warning { background-color: #f79009; }
+.text-warning { color: #b54708; }
+.bg-warning.bg-opacity-10,
+.bg-warning.text-warning { background-color: #fffaeb; }
+.shadow-default { box-shadow: 0 1px 3px rgba(16, 24, 40, .1); }
+.mb-2\.5 { margin-bottom: .625rem; }
+.mb-4\.5 { margin-bottom: 1.125rem; }
+.p-6\.5 { padding: 1.625rem; }
+.px-6\.5 { padding-inline: 1.625rem; }
+.adminUnreadBadge {
+    min-width: 1.25rem;
+    margin-left: auto;
+    padding: 2px 6px;
+    border-radius: 9999px;
+    background: #d92d20;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+}

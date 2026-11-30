@@ -1,17 +1,26 @@
 <?php
 require_once __DIR__ . '/../../../Helpers/functions.php';
 require_once __DIR__ . '/../../../Helpers/admin_ui.php';
+require_once __DIR__ . '/../../../Helpers/contact_data.php';
 
 $adminNav = [
+    'settings' => ['Thông tin trang', '/admin/settings', 'settings'],
+    'contacts' => ['Liên hệ khách hàng', '/admin/contacts', 'contacts'],
     'products' => ['Sản phẩm', '/admin/products', 'grid'],
     'news'     => ['Tin tức', '/admin/news', 'news'],
     'qa'       => ['Q&A', '/admin/qa', 'chat'],
     'orders'   => ['Giỏ hàng & đơn hàng', '/admin/orders', 'orders'],
     'faq'      => ['FAQ', '/admin/faqs', 'faq'],
 ];
-$adminPage     = $adminPage ?? '';
+$adminPage     = $adminPage ?? $activeMenu ?? '';
 $isAdmin       = !empty($isAdmin);
 $adminBackLink = $adminBackLink ?? ['label' => 'Quay lại Store', 'href' => '/products'];
+$unreadContacts = 0;
+foreach (getContacts() as $contact) {
+    if (is_array($contact) && ($contact['status'] ?? '') === 'unread') {
+        $unreadContacts++;
+    }
+}
 ?>
 <aside
     id="admin-sidebar"
@@ -51,6 +60,10 @@ $adminBackLink = $adminBackLink ?? ['label' => 'Quay lại Store', 'href' => '/p
                         >
                             <?= adminIcon($icon, 'size-5 shrink-0 ' . ($active ? 'menu-item-icon-active' : 'menu-item-icon-inactive')) ?>
                             <span :class="sidebarToggle ? 'xl:hidden' : ''" class="menu-item-text"><?= e($label) ?></span>
+                            <?php if ($key === 'contacts' && $unreadContacts > 0): ?>
+                                <span :class="sidebarToggle ? 'xl:hidden' : ''" class="adminUnreadBadge"
+                                    aria-label="<?= e($unreadContacts . ' liên hệ chưa đọc') ?>"><?= $unreadContacts ?></span>
+                            <?php endif; ?>
                         </a>
                     </li>
                 <?php endforeach; ?>
