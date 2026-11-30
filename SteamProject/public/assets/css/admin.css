@@ -1203,3 +1203,5 @@ a.adminCellTitle:hover,
         height: auto;
     }
 }
+.admin-preview { display: block; max-width: 200px; max-height: 100px; margin-top: 10px; border: 1px solid #e2e8f0; }
+.row-unread td { font-weight: 700; background: #f7f9fc; }
