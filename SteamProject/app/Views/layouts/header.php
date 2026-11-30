@@ -19,6 +19,7 @@ $routeNames = [
   '/faq' => 'faq',
   '/qa' => 'qa',
   '/user' => 'user',
+  '/contact' => 'contact',
 ];
 $currRoute = $routeNames[$requestPath] ?? 'home';
 

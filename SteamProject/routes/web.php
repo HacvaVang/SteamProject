@@ -20,18 +20,14 @@ $renderView = static function (string $view, string $title, string $layout = 'ma
 };
 
 $renderAdminView = static function (string $view, string $title): void {
-    require_once BASE_PATH . '/app/Helpers/product_data.php';   // có isAdminUser()
-    // if (!isAdminUser()) {
-    //     header('Location: /login');
-    //     exit;
-    // }
+    require_once BASE_PATH . '/app/Helpers/product_data.php';
+    $isAdmin = isAdminUser();
     $pageTitle = $title;
     ob_start();
     require BASE_PATH . '/app/Views/' . $view;
     $adminContent = ob_get_clean();
     $adminPage = $adminPage ?? $activeMenu ?? '';
     $adminHeading = $adminHeading ?? $title;
-    $isAdmin = $isAdmin ?? isAdminUser();
     require BASE_PATH . '/app/Views/admin/layouts/main.php';
 };
 
@@ -149,6 +145,13 @@ $router->post('/admin/contacts', static function () use ($renderAdminView): void
 });
 $router->get('/admin/contacts/detail', static function () use ($renderAdminView): void {
     $renderAdminView('admin/contacts/detail.php', 'Chi tiết liên hệ');
+});
+
+$router->get('/contact', static function () use ($renderView): void {
+    $renderView('contact/index.php', 'SteamProject - Liên hệ');
+});
+$router->post('/contact', static function () use ($renderView): void {
+    $renderView('contact/index.php', 'SteamProject - Liên hệ');
 });
 
 /*
