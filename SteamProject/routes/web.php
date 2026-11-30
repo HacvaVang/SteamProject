@@ -23,6 +23,15 @@ $renderStandaloneView = static function (string $view): void {
     require BASE_PATH . '/app/Views/' . $view;
 };
 
+$renderAdminView = static function (string $view, string $title): void {
+    ob_start();
+    require BASE_PATH . '/app/Views/' . $view;
+    $adminContent = ob_get_clean();
+
+    $pageTitle = $title;
+    require BASE_PATH . '/app/Views/admin/layouts/main.php';
+};
+
 $router->get('/', static function () use ($renderView): void {
     $renderView('home/index.php', 'SteamProject - Trang chủ');
 });
@@ -82,21 +91,20 @@ $router->post('/admin/news', static function () use ($renderView): void {
     $renderView('admin/news/index.php', 'SteamProject - Quản lý tin tức', 'admin.php');
 });
 
-$router->get('/admin/qa', static function () use ($renderView): void {
-    $renderView('admin/qa/index.php', 'SteamProject - Q&A Moderation');
+$router->get('/admin/qa', static function () use ($renderAdminView): void {
+    $renderAdminView('admin/qa/index.php', 'Steam Admin - Q&A');
 });
-$router->post('/admin/qa', static function () use ($renderView): void {
-    $renderView('admin/qa/index.php', 'SteamProject - Q&A Moderation');
+$router->post('/admin/qa', static function () use ($renderAdminView): void {
+    $renderAdminView('admin/qa/index.php', 'Steam Admin - Q&A');
 });
-$router->get('/admin/qa/detail', static function () use ($renderView): void {
-    $renderView('admin/qa/detail.php', 'SteamProject - Q&A Moderation');
+$router->get('/admin/qa/detail', static function () use ($renderAdminView): void {
+    $renderAdminView('admin/qa/detail.php', 'Steam Admin - Q&A');
 });
-
-$router->get('/admin/faqs', static function () use ($renderView): void {
-    $renderView('admin/faqs/index.php', 'SteamProject - Quản lý FAQ');
+$router->get('/admin/faqs', static function () use ($renderAdminView): void {
+    $renderAdminView('admin/faqs/index.php', 'Steam Admin - FAQ');
 });
-$router->post('/admin/faqs', static function () use ($renderView): void {
-    $renderView('admin/faqs/index.php', 'SteamProject - Quản lý FAQ');
+$router->post('/admin/faqs', static function () use ($renderAdminView): void {
+    $renderAdminView('admin/faqs/index.php', 'Steam Admin - FAQ');
 });
 
 $router->get('/news', static function () use ($renderView): void {

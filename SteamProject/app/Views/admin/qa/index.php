@@ -1,16 +1,25 @@
 <?php
 require_once __DIR__ . '/../../../Helpers/product_data.php';   // isAdminUser()
 require_once __DIR__ . '/../../../Helpers/functions.php';
+require_once __DIR__ . '/../../../Helpers/admin_ui.php';
 require_once __DIR__ . '/../../../Helpers/qa_data.php';
 
-$styles  = ['/public/assets/css/support.css'];
-$scripts = [];
+$styles  = ['/public/assets/css/admin.css'];
+$scripts = ['/public/assets/js/admin.js'];
+
+$adminPage    = 'qa';
+$adminCrumb   = ['Q&A'];
+$adminHeading = 'Kiểm duyệt Q&A';
+$adminActions = [
+    ['Xem trang Q&A', '/app/Views/qa/index.php', false],
+    ['Mở Store', '/products', true],
+];
 
 $data        = getQaData();
 $sessionUser = $currentUser ?? ($_SESSION['user'] ?? null);
 $isAdmin     = isAdminUser($sessionUser);
 
-$statuses = ['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected'];
+$statuses = ['pending' => 'Chờ duyệt', 'approved' => 'Đã duyệt', 'rejected' => 'Đã từ chối'];
 $tab = $_GET['status'] ?? 'pending';
 if (!isset($statuses[$tab])) { $tab = 'pending'; }
 
@@ -43,6 +52,7 @@ if ($isAdmin && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $msg = ($done && saveQaData($data)) ? ($action === 'delete' ? 'deleted' : $newStatus) : 'error';
+
     /* Return to the detail page if the action came from there (unless the question was deleted). */
     if (($_POST['from'] ?? '') === 'detail' && isset($data[$qid])) {
         $url = BASE_URL . '/admin/qa/detail?id=' . $qid . '&msg=' . $msg;
@@ -54,9 +64,9 @@ if ($isAdmin && $_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $notices = [
-    'approved' => 'Item approved and published.',
-    'rejected' => 'Item rejected.',
-    'deleted'  => 'Item deleted.',
+    'approved' => 'Đã duyệt và hiển thị công khai.',
+    'rejected' => 'Đã từ chối / gỡ bài.',
+    'deleted'  => 'Đã xóa.',
 ];
 $msg = (string) ($_GET['msg'] ?? '');
 
@@ -64,8 +74,10 @@ $msg = (string) ($_GET['msg'] ?? '');
 $questions = array_filter($data, function ($q) use ($tab) { return $q['status'] === $tab; });
 
 $answers = [];
+$totalAnswers = 0;
 foreach ($data as $qid => $q) {
     foreach ($q['answers'] as $a) {
+        $totalAnswers++;
         if ($a['status'] === $tab) {
             $answers[] = ['qid' => $qid, 'question' => $q, 'answer' => $a];
         }
@@ -83,72 +95,112 @@ function qa_count($data, $status) {
     return $n;
 }
 
+$stats = [
+    ['label' => 'Chờ duyệt',   'value' => qa_count($data, 'pending'),  'note' => 'Câu hỏi và trả lời mới',  'tone' => 'Orange', 'icon' => 'clock'],
+    ['label' => 'Đã duyệt',    'value' => qa_count($data, 'approved'), 'note' => 'Đang hiển thị công khai', 'tone' => 'Green',  'icon' => 'check'],
+    ['label' => 'Đã từ chối',  'value' => qa_count($data, 'rejected'), 'note' => 'Đã bị ẩn',                'tone' => 'Red',    'icon' => 'x'],
+    ['label' => 'Câu trả lời', 'value' => $totalAnswers,               'note' => 'Tổng số trong hệ thống',  'tone' => 'Blue',   'icon' => 'chat'],
+];
 ?>
-<section class="support-page admin-qa" aria-label="Q&amp;A moderation">
-
-    <p class="breadcrumb">Admin &gt; Community Q&amp;A</p>
-    <h1 class="support-title">Q&amp;A Moderation</h1>
 
 <?php if (!$isAdmin): ?>
 
-    <div class="side-box">
-        <h3>Access restricted</h3>
-        <p>This page is only available to admin accounts. Use the mode switch at the bottom of the page to test as admin.</p>
-        <a class="btn-blue" href="/login">Sign in as admin</a>
-    </div>
+    <?php require __DIR__ . '/../partials/locked.php'; ?>
 
 <?php else: ?>
 
     <?php if (isset($notices[$msg])): ?>
-        <p class="notice" role="status"><?= e($notices[$msg]) ?></p>
+        <div class="adminAlertSuccess" role="status"><?= e($notices[$msg]) ?></div>
     <?php elseif ($msg === 'error'): ?>
-        <p class="alert-error" role="alert">The action could not be completed.</p>
+        <div class="adminAlertError" role="alert">Không thể hoàn tất thao tác.</div>
     <?php endif; ?>
 
-    <nav class="sort-tabs" aria-label="Filter by status">
-        <?php foreach ($statuses as $key => $label): ?>
-            <a class="<?= $tab === $key ? 'active' : '' ?>" href="?status=<?= $key ?>">
-                <?= e($label) ?> (<?= qa_count($data, $key) ?>)
-            </a>
-        <?php endforeach; ?>
-    </nav>
+    <?php require __DIR__ . '/../partials/stats.php'; ?>
 
-    <h2 class="list-heading">Questions (<?= count($questions) ?>)</h2>
+    <!-- Questions -->
+    <section class="adminCatalogPanel" aria-label="Câu hỏi">
+        <nav class="adminCommerceTabs" aria-label="Lọc theo trạng thái">
+            <?php foreach ($statuses as $key => $label): ?>
+                <a href="?status=<?= $key ?>" class="<?= $tab === $key ? 'is-active' : '' ?>">
+                    <?= e($label) ?> <span><?= qa_count($data, $key) ?></span>
+                </a>
+            <?php endforeach; ?>
+        </nav>
 
-    <?php if (!$questions): ?>
-        <p class="empty">No <?= e($tab) ?> questions.</p>
-    <?php endif; ?>
-
-    <?php foreach ($questions as $qid => $q): ?>
-        <div class="mod-item">
-            <div class="mod-head">
-                <a class="mod-title" href="<?= e(BASE_URL) ?>/admin/qa/detail?id=<?= (int) $qid ?>"><?= e($q['title']) ?></a>
-                <span class="q-meta"><?= e($q['author']) ?> &middot; <?= e(format_date($q['date'])) ?></span>
+        <div class="adminPanelHeader adminCommerceHeader">
+            <div>
+                <h2 class="adminFormHeading">Câu hỏi (<?= count($questions) ?>)</h2>
+                <p>Câu hỏi ở trạng thái "<?= e($statuses[$tab]) ?>".</p>
             </div>
-            <p class="mod-body"><?= nl2br(e($q['body'])) ?></p>
-            <?php foreach ($q['tags'] as $t): ?><span class="tag"><?= e($t) ?></span><?php endforeach; ?>
-            <div class="mod-actions"><?php qa_actions($q['status'], $qid, 0, $tab); ?></div>
         </div>
-    <?php endforeach; ?>
 
-    <h2 class="list-heading">Answers (<?= count($answers) ?>)</h2>
+        <div class="adminTableWrap">
+            <table class="adminTable">
+                <thead>
+                    <tr><th>Câu hỏi</th><th>Trả lời</th><th>Trạng thái</th><th></th></tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($questions as $qid => $q): ?>
+                        <tr class="adminProductRow">
+                            <td class="adminCellMain">
+                                <a class="adminCellTitle" href="<?= e(BASE_URL) ?>/admin/qa/detail?id=<?= (int) $qid ?>"><?= e($q['title']) ?></a>
+                                <span class="adminCellMeta"><?= e($q['author']) ?> &middot; <?= e(format_date($q['date'])) ?></span>
+                                <p class="adminBodyText"><?= e($q['body']) ?></p>
+                                <?php if ($q['tags']): ?>
+                                    <div class="adminProductTags">
+                                        <?php foreach ($q['tags'] as $t): ?><span><?= e($t) ?></span><?php endforeach; ?>
+                                    </div>
+                                <?php endif; ?>
+                            </td>
+                            <td><?= count($q['answers']) ?></td>
+                            <td><?= qaStatusPill($q['status']) ?></td>
+                            <td><div class="adminRowActions"><?php qa_actions($q['status'], $qid, 0, $tab); ?></div></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+            <?php if (!$questions): ?>
+                <p class="adminEmptyState">Không có câu hỏi nào.</p>
+            <?php endif; ?>
+        </div>
+    </section>
 
-    <?php if (!$answers): ?>
-        <p class="empty">No <?= e($tab) ?> answers.</p>
-    <?php endif; ?>
-
-    <?php foreach ($answers as $row): $a = $row['answer']; ?>
-        <div class="mod-item">
-            <p class="mod-ctx">On: <a href="<?= e(BASE_URL) ?>/admin/qa/detail?id=<?= (int) $row['qid'] ?>"><?= e($row['question']['title']) ?></a></p>
-            <div class="mod-head">
-                <span class="mod-title"><?= e($a['author']) ?></span>
-                <span class="q-meta"><?= e(format_date($a['date'])) ?></span>
+    <!-- Answers -->
+    <section class="adminCatalogPanel" aria-label="Câu trả lời">
+        <div class="adminPanelHeader adminCatalogHeader">
+            <div>
+                <h2 class="adminFormHeading">Câu trả lời (<?= count($answers) ?>)</h2>
+                <p>Câu trả lời ở trạng thái "<?= e($statuses[$tab]) ?>".</p>
             </div>
-            <p class="mod-body"><?= nl2br(e($a['body'])) ?></p>
-            <div class="mod-actions"><?php qa_actions($a['status'], $row['qid'], $a['id'] ?? 0, $tab); ?></div>
         </div>
-    <?php endforeach; ?>
+
+        <div class="adminTableWrap">
+            <table class="adminTable">
+                <thead>
+                    <tr><th>Câu trả lời</th><th>Bình chọn</th><th>Trạng thái</th><th></th></tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($answers as $row): $a = $row['answer']; ?>
+                        <tr class="adminProductRow">
+                            <td class="adminCellMain">
+                                <span class="adminCellMeta">
+                                    Trong: <a class="adminCellLink" href="<?= e(BASE_URL) ?>/admin/qa/detail?id=<?= (int) $row['qid'] ?>"><?= e($row['question']['title']) ?></a>
+                                </span>
+                                <span class="adminCellTitle"><?= e($a['author']) ?></span>
+                                <span class="adminCellMeta"><?= e(format_date($a['date'])) ?></span>
+                                <p class="adminBodyText"><?= e($a['body']) ?></p>
+                            </td>
+                            <td><?= (int) $a['votes'] ?></td>
+                            <td><?= qaStatusPill($a['status']) ?></td>
+                            <td><div class="adminRowActions"><?php qa_actions($a['status'], $row['qid'], $a['id'] ?? 0, $tab); ?></div></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+            <?php if (!$answers): ?>
+                <p class="adminEmptyState">Không có câu trả lời nào.</p>
+            <?php endif; ?>
+        </div>
+    </section>
 
 <?php endif; ?>
-
-</section>

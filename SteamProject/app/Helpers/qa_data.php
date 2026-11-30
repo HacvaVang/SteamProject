@@ -38,28 +38,39 @@ function getQaData(): array
     saveQaData($seed);
     return $seed;
 }
+function qaStatusLabel(string $status): string
+{
+    return ['pending' => 'Chờ duyệt', 'approved' => 'Đã duyệt', 'rejected' => 'Đã từ chối'][$status] ?? $status;
+}
+
+/* Status pill using the existing adminStatusPill colors. */
+function qaStatusPill(string $status): string
+{
+    $class = ['pending' => 'is-pending', 'approved' => 'is-completed', 'rejected' => 'is-cancelled'][$status] ?? 'is-neutral';
+    return '<span class="adminStatusPill ' . $class . '">' . e(qaStatusLabel($status)) . '</span>';
+}
 
 /* Approve / Reject / Delete buttons for one item ($aid = 0 means the question itself). */
 function qa_actions($status, $qid, $aid, $tab, $from = 'list')
 {
     $buttons = [];
-    if ($status !== 'approved') { $buttons[] = ['approve', 'Approve', 'btn-green']; }
-    if ($status !== 'rejected') { $buttons[] = ['reject', $status === 'approved' ? 'Unpublish' : 'Reject', 'btn-blue']; }
-    $buttons[] = ['delete', 'Delete', 'btn-red'];
+    if ($status !== 'approved') { $buttons[] = ['approve', 'Duyệt', 'adminButtonPrimary']; }
+    if ($status !== 'rejected') { $buttons[] = ['reject', $status === 'approved' ? 'Gỡ bài' : 'Từ chối', 'adminButtonSecondary']; }
+    $buttons[] = ['delete', 'Xóa', 'adminButtonDanger'];
 
     $warn = (int) $aid === 0
-        ? 'Delete this question and all its answers permanently?'
-        : 'Delete this answer permanently?';
+        ? 'Xóa câu hỏi này và toàn bộ câu trả lời?'
+        : 'Xóa câu trả lời này?';
 
     foreach ($buttons as $b) {
-        $confirm = $b[0] === 'delete' ? ' onsubmit="return confirm(\'' . $warn . '\');"' : '';
-        echo '<form method="POST" action="' . e(BASE_URL) . '/admin/qa" class="inline-form"' . $confirm . '>'
+        $confirm = $b[0] === 'delete' ? ' data-confirm="' . e($warn) . '"' : '';
+        echo '<form method="POST" action="' . e(BASE_URL) . '/admin/qa" class="inlineDeleteForm"' . $confirm . '>'
            . '<input type="hidden" name="action" value="' . $b[0] . '">'
            . '<input type="hidden" name="qid" value="' . (int) $qid . '">'
            . '<input type="hidden" name="aid" value="' . (int) $aid . '">'
            . '<input type="hidden" name="tab" value="' . e($tab) . '">'
            . '<input type="hidden" name="from" value="' . e($from) . '">'
-           . '<button type="submit" class="' . $b[2] . '">' . $b[1] . '</button>'
+           . '<button type="submit" class="adminButton adminButtonSmall ' . $b[2] . '">' . $b[1] . '</button>'
            . '</form>';
     }
 }
