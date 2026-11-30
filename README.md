@@ -219,3 +219,43 @@ SteamProject/
 Thực hiện chỉnh sửa tại file ***public/index.php*** để tạm thời thay controller trong việc chuyển trang.
 
 Muốn thêm rel của stylesheet thì include ở trong ***layout/main.php***
+
+## SQLite product data
+
+The Store and Admin catalog read and write `SteamProject/storage/app.sqlite`
+through PDO SQLite. The app uses `games` for product fields, `game_tags` for
+tags, and the average of `reviews.rating_score` for ratings. The database's
+`discount_check` is a boolean; the UI derives the displayed percentage from
+`base_price` and `final_price`.
+
+For a new database, from the repository root run:
+
+```bash
+cd SteamProject
+php storage/fetch_steam_seed.php
+sqlite3 storage/app.sqlite < storage/schema.sql
+sqlite3 storage/app.sqlite < storage/seeders.sql
+```
+
+The PHP runtime must have `pdo_sqlite` enabled. To use a different database
+file, set `STEAM_PROJECT_SQLITE_PATH` to its absolute path. The Steam seed
+generator fetches Steam data, writes the SQL file, and downloads images; it
+does not execute SQL.
+
+## Cart and order management
+
+The cart is synchronized to SQLite so Admin can review carts across browser
+sessions. Until authentication is connected to the database, each cart is
+associated with its PHP session and the displayed customer is the session's
+current name. Checkout creates a pending demo order and snapshots the product
+names and prices; it does not process a real payment.
+
+Cart statuses are `active`, `abandoned`, and `converted`. Checkout changes an
+active cart to `converted`; Admin can mark non-converted carts as active or
+abandoned. Order statuses are `pending`, `processing`, `completed`, and
+`cancelled`. Admin manages both lists at `/admin/orders`. The application
+creates these tables on first use; they are also included in
+`SteamProject/storage/schema.sql` for fresh databases.
+
+The Admin catalog and commerce pages (`/admin/products` and `/admin/orders`)
+use a standalone layout separate from the Store header and footer.

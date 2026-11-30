@@ -1,115 +1,284 @@
 <?php
 require_once __DIR__ . '/imgrel.php';
+require_once dirname(__DIR__, 2) . '/database/db_connect.php';
 
-function getProductsStoreFile(): string
+function syncStoreProductImages(): int
 {
-    $projectRoot = realpath(__DIR__ . '/../..') ?: (__DIR__ . '/../..');
-    return rtrim($projectRoot, '/\\') . '/app/Data/products.json';
+    $projectRoot = dirname(__DIR__, 2);
+    $imageDirectory = $projectRoot . '/public/assets/images/products';
+    $database = getAppDatabaseConnection();
+    $games = $database->query(
+        'SELECT game_id, steam_app_id, image_url FROM games WHERE steam_app_id IS NOT NULL'
+    )->fetchAll();
+    $updateImage = $database->prepare('UPDATE games SET image_url = :image_url WHERE game_id = :game_id');
+    $updated = 0;
+
+    foreach ($games as $game) {
+        $image = 'steam_' . (int) $game['steam_app_id'] . '.jpg';
+        if (!is_file($imageDirectory . '/' . $image) || (string) ($game['image_url'] ?? '') === $image) {
+            continue;
+        }
+        $updateImage->execute([
+            ':image_url' => $image,
+            ':game_id' => (int) $game['game_id'],
+        ]);
+        $updated++;
+    }
+
+    return $updated;
 }
 
-function scanProductsFromImages(): array
+function normalizeCatalogSearchText(string $value): string
 {
-    $projectRoot = realpath(__DIR__ . '/../..') ?: (__DIR__ . '/../..');
-    $imgDir = rtrim($projectRoot, '/\\') . '/public/assets/images/products';
-    $allowedExts = ['jpg', 'jpeg', 'png', 'webp'];
-    $items = [];
+    $value = mb_strtolower($value, 'UTF-8');
+    static $accentMap = null;
+    if ($accentMap === null) {
+        $accentGroups = [
+            'a' => 'àáảãạâầấẩẫậăằắẳẵặ',
+            'e' => 'èéẻẽẹêềếểễệ',
+            'i' => 'ìíỉĩị',
+            'o' => 'òóỏõọôồốổỗộơờớởỡợ',
+            'u' => 'ùúủũụưừứửữự',
+            'y' => 'ỳýỷỹỵ',
+            'd' => 'đ',
+        ];
+        $accentMap = [];
+        foreach ($accentGroups as $replacement => $characters) {
+            $variants = preg_split('//u', $characters, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $accentMap += array_fill_keys($variants, $replacement);
+        }
+    }
+    $value = strtr($value, $accentMap);
 
-    if (is_dir($imgDir)) {
-        $files = scandir($imgDir) ?: [];
-        $idx = 1;
-        foreach ($files as $file) {
-            if ($file === '.' || $file === '..') {
+    $normalized = preg_replace('/[^a-z0-9]+/', ' ', $value);
+    return trim($normalized ?? $value);
+}
+
+function normalizeStoreProduct(array $item): ?array
+{
+    $id = trim((string) ($item['game_id'] ?? $item['id'] ?? ''));
+    $name = trim((string) ($item['name'] ?? ''));
+    if ($id === '' || $name === '') {
+        return null;
+    }
+
+    $basePrice = max(0, (int) ($item['base_price'] ?? $item['price'] ?? 0));
+    $discountRaw = $item['discount_check'] ?? 0;
+    $discount = is_numeric($discountRaw) ? (float) $discountRaw : 0.0;
+    $discount = min(100.0, max(0.0, $discount));
+    $calculatedPrice = (int) round($basePrice * (1 - ($discount / 100)));
+    $finalPriceRaw = $item['final_price'] ?? null;
+    $finalPrice = is_numeric($finalPriceRaw)
+        ? max(0, (int) round((float) $finalPriceRaw))
+        : $calculatedPrice;
+
+    $rawTags = $item['tags'] ?? [];
+    if (is_string($rawTags)) {
+        $rawTags = explode(',', $rawTags);
+    }
+    $tags = [];
+    if (is_array($rawTags)) {
+        foreach ($rawTags as $tag) {
+            if (!is_scalar($tag)) {
                 continue;
             }
-            $fullPath = $imgDir . DIRECTORY_SEPARATOR . $file;
-            if (!is_file($fullPath)) {
-                continue;
+            $tag = trim((string) $tag);
+            if ($tag !== '' && !in_array($tag, $tags, true)) {
+                $tags[] = $tag;
             }
-            $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-            if (!in_array($ext, $allowedExts, true)) {
-                continue;
-            }
-            $stem = pathinfo($file, PATHINFO_FILENAME);
-            $items[] = [
-                'id'          => (string) $idx,
-                'name'        => ucfirst(str_replace(['-', '_'], ' ', $stem)),
-                'summary'     => 'Sản phẩm mẫu tạo tự động từ file ' . $file,
-                'description' => 'Thông tin chi tiết cho ' . ucfirst(str_replace(['-', '_'], ' ', $stem)) . ' (' . $file . ').',
-                'price'       => $idx * 100000,
-                'image'       => $file,
-            ];
-            $idx++;
         }
     }
 
-    return $items;
+    $reviews = [];
+    $rawReviews = is_array($item['reviews'] ?? null) ? $item['reviews'] : [];
+    foreach ($rawReviews as $review) {
+        $reviewRating = is_array($review) ? ($review['rating'] ?? null) : $review;
+        if (!is_numeric($reviewRating)) {
+            continue;
+        }
+        $reviewRating = (float) $reviewRating;
+        if ($reviewRating < 0 || $reviewRating > 5) {
+            continue;
+        }
+        $reviews[] = ['rating' => $reviewRating];
+    }
+
+    $rating = null;
+    if ($reviews !== []) {
+        $rating = round(
+            array_sum(array_column($reviews, 'rating')) / count($reviews),
+            1
+        );
+    }
+
+    return [
+        'game_id'        => $id,
+        'id'             => $id,
+        'name'           => $name,
+        'summary'        => trim((string) ($item['summary'] ?? '')),
+        'description'    => trim((string) ($item['description'] ?? ($item['summary'] ?? ''))),
+        'base_price'     => $basePrice,
+        'discount_check' => $discount,
+        'final_price'    => $finalPrice,
+        'price'          => $finalPrice,
+        'tags'           => $tags,
+        'reviews'        => $reviews,
+        'rating'         => $rating,
+        'review_count'   => count($reviews),
+        'image'          => trim((string) ($item['image'] ?? $item['image_url'] ?? '')),
+    ];
 }
 
 function saveStoreProducts(array $products): bool
 {
-    $storeFile = getProductsStoreFile();
-    $dir = dirname($storeFile);
-    if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
-        return false;
-    }
-
     $normalized = [];
     foreach ($products as $item) {
         if (!is_array($item)) {
-            continue;
+            return false;
         }
-        $id = trim((string) ($item['id'] ?? ''));
-        $name = trim((string) ($item['name'] ?? ''));
-        if ($id === '' || $name === '') {
-            continue;
+        $product = normalizeStoreProduct($item);
+        if ($product === null || !ctype_digit($product['game_id'])) {
+            return false;
         }
-        $normalized[] = [
-            'id'          => $id,
-            'name'        => $name,
-            'summary'     => trim((string) ($item['summary'] ?? '')),
-            'description' => trim((string) ($item['description'] ?? ($item['summary'] ?? ''))),
-            'price'       => max(0, (int) ($item['price'] ?? 0)),
-            'image'       => trim((string) ($item['image'] ?? '')),
-        ];
+        $normalized[] = $product;
     }
 
-    $json = json_encode($normalized, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    if ($json === false) {
+    $database = getAppDatabaseConnection();
+    $existingIds = array_map(
+        'strval',
+        $database->query('SELECT game_id FROM games')->fetchAll(PDO::FETCH_COLUMN)
+    );
+    $incomingIds = [];
+    $upsertGame = $database->prepare(
+        'INSERT INTO games (game_id, name, description, image_url, base_price, final_price, discount_check)
+         VALUES (:game_id, :name, :description, :image_url, :base_price, :final_price, :discount_check)
+         ON CONFLICT(game_id) DO UPDATE SET
+           name = excluded.name,
+           description = excluded.description,
+           image_url = excluded.image_url,
+           base_price = excluded.base_price,
+           final_price = excluded.final_price,
+           discount_check = excluded.discount_check'
+    );
+    $deleteTags = $database->prepare('DELETE FROM game_tags WHERE game_id = :game_id');
+    $insertTag = $database->prepare('INSERT OR IGNORE INTO game_tags (game_id, tag) VALUES (:game_id, :tag)');
+    $deleteGame = $database->prepare('DELETE FROM games WHERE game_id = :game_id');
+
+    $database->beginTransaction();
+    try {
+        foreach ($normalized as $product) {
+            $gameId = (int) $product['game_id'];
+            $basePrice = (int) $product['base_price'];
+            $finalPrice = (int) $product['final_price'];
+            $discountFlag = $product['discount_check'] > 0 && $finalPrice < $basePrice ? 1 : 0;
+
+            $upsertGame->execute([
+                ':game_id' => $gameId,
+                ':name' => $product['name'],
+                ':description' => $product['description'],
+                ':image_url' => $product['image'],
+                ':base_price' => $basePrice,
+                ':final_price' => $finalPrice,
+                ':discount_check' => $discountFlag,
+            ]);
+
+            $deleteTags->execute([':game_id' => $gameId]);
+            foreach ($product['tags'] as $tag) {
+                $insertTag->execute([
+                    ':game_id' => $gameId,
+                    ':tag' => $tag,
+                ]);
+            }
+            $incomingIds[$product['game_id']] = true;
+        }
+
+        foreach ($existingIds as $existingId) {
+            if (!isset($incomingIds[$existingId])) {
+                $deleteGame->execute([':game_id' => (int) $existingId]);
+            }
+        }
+
+        $database->commit();
+        return true;
+    } catch (PDOException $error) {
+        if ($database->inTransaction()) {
+            $database->rollBack();
+        }
+        error_log('Unable to save game catalog: ' . $error->getMessage());
         return false;
     }
-
-    return file_put_contents($storeFile, $json . PHP_EOL, LOCK_EX) !== false;
 }
 
 function getStoreProducts(array $incomingProducts = []): array
 {
     if (!empty($incomingProducts)) {
-        return array_values($incomingProducts);
-    }
-
-    $storeFile = getProductsStoreFile();
-    if (is_file($storeFile)) {
-        $raw = file_get_contents($storeFile);
-        if ($raw !== false && trim($raw) !== '') {
-            $decoded = json_decode($raw, true);
-            if (is_array($decoded)) {
-                return array_values($decoded);
+        $normalized = [];
+        foreach ($incomingProducts as $item) {
+            if (is_array($item)) {
+                $product = normalizeStoreProduct($item);
+                if ($product !== null) {
+                    $normalized[] = $product;
+                }
             }
         }
+        return $normalized;
     }
 
-    $scanned = scanProductsFromImages();
-    if (!empty($scanned)) {
-        saveStoreProducts($scanned);
+    $database = getAppDatabaseConnection();
+    $gameRows = $database->query(
+        'SELECT game_id, steam_app_id, name, description, image_url, base_price, final_price,
+                discount_check
+         FROM games
+         ORDER BY game_id'
+    )->fetchAll();
+
+    $tagsByGameId = [];
+    foreach ($database->query('SELECT game_id, tag FROM game_tags ORDER BY game_id, tag')->fetchAll() as $row) {
+        $tagsByGameId[(string) $row['game_id']][] = (string) $row['tag'];
     }
 
-    return $scanned;
+    $reviewsByGameId = [];
+    foreach ($database->query('SELECT game_id, rating_score FROM reviews ORDER BY review_id')->fetchAll() as $row) {
+        $reviewsByGameId[(string) $row['game_id']][] = (int) $row['rating_score'];
+    }
+
+    $normalized = [];
+    foreach ($gameRows as $row) {
+        $gameId = (string) $row['game_id'];
+        $basePrice = (float) $row['base_price'];
+        $finalPrice = (float) $row['final_price'];
+        $discount = (int) $row['discount_check'] === 1 && $basePrice > 0 && $finalPrice < $basePrice
+            ? round((($basePrice - $finalPrice) / $basePrice) * 100, 2)
+            : 0;
+        $image = trim((string) ($row['image_url'] ?? ''));
+        if ($image === '' && !empty($row['steam_app_id'])) {
+            $image = 'steam_' . (int) $row['steam_app_id'] . '.jpg';
+        }
+
+        $item = [
+            'game_id' => $gameId,
+            'name' => (string) $row['name'],
+            'summary' => (string) ($row['description'] ?? ''),
+            'description' => (string) ($row['description'] ?? ''),
+            'base_price' => $basePrice,
+            'final_price' => $finalPrice,
+            'discount_check' => $discount,
+            'tags' => $tagsByGameId[$gameId] ?? [],
+            'reviews' => $reviewsByGameId[$gameId] ?? [],
+            'image' => $image,
+        ];
+        $product = normalizeStoreProduct($item);
+        if ($product !== null) {
+            $normalized[] = $product;
+        }
+    }
+    return $normalized;
 }
 
 function findStoreProductById(array $products, string $id): ?array
 {
     foreach ($products as $item) {
-        if ((string) ($item['id'] ?? '') === $id) {
+        if ((string) ($item['game_id'] ?? $item['id'] ?? '') === $id) {
             return $item;
         }
     }
@@ -120,7 +289,7 @@ function generateNextProductId(array $products): string
 {
     $maxNum = 0;
     foreach ($products as $item) {
-        $id = (string) ($item['id'] ?? '');
+        $id = (string) ($item['game_id'] ?? $item['id'] ?? '');
         if (ctype_digit($id)) {
             $maxNum = max($maxNum, (int) $id);
         }
