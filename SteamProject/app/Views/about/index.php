@@ -84,7 +84,7 @@ require __DIR__ . '/../layouts/nav.html';
 
     <section class="about-cta">
         <p>Have a question or feedback?</p>
-        <a class="btn-contact" href="/app/Views/contact/index.php">Contact Us</a>
+        <a class="btn-contact" href="/contact">Contact Us</a>
     </section>
 
 </div>
