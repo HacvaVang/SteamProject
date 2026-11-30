@@ -17,6 +17,9 @@ $isAdmin          = !empty($isAdmin);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($pageTitle ?? 'Steam Admin') ?></title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="/public/assets/libraries/tailadmin/style.css">
     <link rel="stylesheet" href="/public/assets/css/admin.css">
     <?php foreach ($styles ?? [] as $css): ?>

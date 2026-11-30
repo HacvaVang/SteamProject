@@ -1,3 +1,17 @@
+/* Admin font: the TailAdmin template ships Outfit, which has no Vietnamese glyphs
+   (accents fall back to another font and look broken). Be Vietnam Pro covers them. */
+:root {
+    --font-outfit: "Be Vietnam Pro", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+body.adminBody,
+.adminBody button,
+.adminBody input,
+.adminBody select,
+.adminBody textarea {
+    font-family: var(--font-outfit);
+}
+
 .adminProductsWrap {
     display: grid;
     grid-template-columns: 232px minmax(0, 1fr);

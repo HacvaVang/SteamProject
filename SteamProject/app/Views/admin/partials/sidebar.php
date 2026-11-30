@@ -25,7 +25,7 @@ $adminBackLink = $adminBackLink ?? ['label' => 'Quay lại Store', 'href' => '/p
         class="sidebar-header flex items-center gap-2 pt-5 pb-8"
     >
         <a class="flex min-w-0 items-center gap-3" href="<?= e(BASE_URL) ?>/admin/products">
-            <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-500 text-lg font-bold text-white" aria-hidden="true">S</span>
+            <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-500 text-lg font-bold text-white" aria-hidden="true">S</span>
             <span :class="sidebarToggle ? 'xl:hidden' : ''" class="flex min-w-0 flex-col">
                 <strong class="text-base leading-tight text-gray-800 dark:text-white/90">Steam</strong>
                 <small class="mt-1 text-xs font-semibold tracking-widest text-gray-400">ADMIN PANEL</small>
@@ -69,7 +69,7 @@ $adminBackLink = $adminBackLink ?? ['label' => 'Quay lại Store', 'href' => '/p
         </a>
 
         <div class="flex items-center gap-3 border-t border-gray-200 pt-4 dark:border-gray-800">
-            <span class="grid size-8 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-semibold text-brand-500 dark:bg-brand-500/15" aria-hidden="true">A</span>
+            <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-semibold text-brand-500 dark:bg-brand-500/15" aria-hidden="true">A</span>
             <span :class="sidebarToggle ? 'xl:hidden' : ''" class="flex min-w-0 flex-col">
                 <strong class="truncate text-xs text-gray-800 dark:text-white/90"><?= $isAdmin ? 'Administrator' : 'Guest' ?></strong>
                 <small class="mt-1 text-xs text-gray-400"><?= $isAdmin ? 'Quản trị viên' : 'Chưa có quyền Admin' ?></small>
