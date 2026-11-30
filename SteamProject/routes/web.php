@@ -71,24 +71,24 @@ $router->get('/cart', static function () use ($renderView): void {
 });
 $router->post('/cart/sync', [$cartController, 'sync']);
 $router->post('/cart/checkout', [$cartController, 'checkout']);
-$router->get('/admin/products', static function () use ($renderView): void {
-    $renderView('admin/products/index.php', 'SteamProject - Quản lý sản phẩm', 'admin.php');
+$router->get('/admin/products', static function () use ($renderAdminView): void {
+    $renderAdminView('admin/products/index.php', 'SteamProject - Quản lý sản phẩm');
 });
-$router->post('/admin/products', static function () use ($renderView): void {
-    $renderView('admin/products/index.php', 'SteamProject - Quản lý sản phẩm', 'admin.php');
+$router->post('/admin/products', static function () use ($renderAdminView): void {
+    $renderAdminView('admin/products/index.php', 'SteamProject - Quản lý sản phẩm');
 });
-$router->get('/admin/orders', static function () use ($renderView): void {
-    $renderView('admin/orders/index.php', 'SteamProject - Giỏ hàng và đơn hàng', 'admin.php');
+$router->get('/admin/orders', static function () use ($renderAdminView): void {
+    $renderAdminView('admin/orders/index.php', 'SteamProject - Giỏ hàng và đơn hàng');
 });
-$router->post('/admin/orders', static function () use ($renderView): void {
-    $renderView('admin/orders/index.php', 'SteamProject - Giỏ hàng và đơn hàng', 'admin.php');
+$router->post('/admin/orders', static function () use ($renderAdminView): void {
+    $renderAdminView('admin/orders/index.php', 'SteamProject - Giỏ hàng và đơn hàng');
 });
 
-$router->get('/admin/news', static function () use ($renderView): void {
-    $renderView('admin/news/index.php', 'SteamProject - Quản lý tin tức', 'admin.php');
+$router->get('/admin/news', static function () use ($renderAdminView): void {
+    $renderAdminView('admin/news/index.php', 'SteamProject - Quản lý tin tức');
 });
-$router->post('/admin/news', static function () use ($renderView): void {
-    $renderView('admin/news/index.php', 'SteamProject - Quản lý tin tức', 'admin.php');
+$router->post('/admin/news', static function () use ($renderAdminView): void {
+    $renderAdminView('admin/news/index.php', 'SteamProject - Quản lý tin tức');
 });
 
 $router->get('/admin/qa', static function () use ($renderAdminView): void {

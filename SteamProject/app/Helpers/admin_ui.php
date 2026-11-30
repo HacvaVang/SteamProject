@@ -1,6 +1,6 @@
 <?php
 /* Admin icon set (static trusted markup, no user input). Stroke style comes from CSS. */
-function adminIcon(string $name): string
+function adminIcon(string $name, string $class = ''): string
 {
     static $paths = [
         'grid'    => '<path d="M4 4h7v7H4zM14 4h6v4h-6zM14 11h6v9h-6zM4 14h7v6H4z"/>',
@@ -20,5 +20,5 @@ function adminIcon(string $name): string
         'tag'     => '<path d="M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01"/>',
     ];
 
-    return '<svg viewBox="0 0 24 24" aria-hidden="true">' . ($paths[$name] ?? '') . '</svg>';
+    return '<svg class="' . e($class) . '" viewBox="0 0 24 24" aria-hidden="true">' . ($paths[$name] ?? '') . '</svg>';
 }

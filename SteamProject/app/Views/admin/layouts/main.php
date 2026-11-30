@@ -1,14 +1,14 @@
 <?php
-/* Standalone admin layout. Expects $adminContent and, from the view:
-   $adminPage, $adminCrumb (array), $adminHeading, $adminActions, $isAdmin.
-   Optional: $styles / $scripts (extra files for one page). */
+/* Expects $adminContent and optional page metadata, styles, scripts, and toolbar actions. */
 require_once __DIR__ . '/../../../Helpers/functions.php';
 
-$adminPage    = $adminPage ?? '';
-$adminCrumb   = $adminCrumb ?? [];
-$adminHeading = $adminHeading ?? 'Quản trị';
-$adminActions = $adminActions ?? [];   // each: [label, href, isPrimary]
-$isAdmin      = !empty($isAdmin);
+$adminPage        = $adminPage ?? '';
+$adminCrumb       = $adminCrumb ?? [];
+$adminHeading     = $adminHeading ?? 'Quản trị';
+$adminActions     = $adminActions ?? [];
+$adminActionsHtml = $adminActionsHtml ?? '';
+$adminBackLink    = $adminBackLink ?? ['label' => 'Quay lại Store', 'href' => '/products'];
+$isAdmin          = !empty($isAdmin);
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -17,29 +17,40 @@ $isAdmin      = !empty($isAdmin);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($pageTitle ?? 'Steam Admin') ?></title>
 
+    <link rel="stylesheet" href="/public/assets/libraries/tailadmin/style.css">
     <link rel="stylesheet" href="/public/assets/css/admin.css">
     <?php foreach ($styles ?? [] as $css): ?>
         <link rel="stylesheet" href="<?= e($css) ?>">
     <?php endforeach; ?>
 </head>
-<body class="adminBody">
+<body class="adminBody bg-gray-50 text-gray-800" x-data="{ sidebarToggle: false }">
+    <div class="flex h-screen overflow-hidden">
+        <?php require __DIR__ . '/../partials/sidebar.php'; ?>
 
-<div class="adminProductsWrap">
-    <?php require __DIR__ . '/../partials/sidebar.php'; ?>
+        <div
+            x-cloak
+            x-show="sidebarToggle"
+            class="fixed inset-0 z-99 bg-gray-900/50 backdrop-blur-xs xl:hidden"
+            aria-hidden="true"
+            @click="sidebarToggle = false"
+            x-transition.opacity
+        ></div>
 
-    <div class="adminDashboardMain">
-        <?php require __DIR__ . '/../partials/topbar.php'; ?>
+        <div class="relative flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
+            <main id="main-content">
+                <?php require __DIR__ . '/../partials/topbar.php'; ?>
 
-        <main class="adminDashboardContent">
-            <?= $adminContent ?? '' ?>
-        </main>
+                <div class="adminDashboardContent mx-auto w-full max-w-(--breakpoint-2xl) pb-20 md:pb-6">
+                    <?= $adminContent ?? '' ?>
+                </div>
+            </main>
+        </div>
     </div>
-</div>
 
-<script src="/public/assets/js/admin.js" defer></script>
-<?php foreach ($scripts ?? [] as $js): ?>
-    <script src="<?= e($js) ?>" defer></script>
-<?php endforeach; ?>
-
+    <script src="/public/assets/libraries/tailadmin/alpine.min.js" defer></script>
+    <script src="/public/assets/js/admin.js" defer></script>
+    <?php foreach ($scripts ?? [] as $js): ?>
+        <script src="<?= e($js) ?>" defer></script>
+    <?php endforeach; ?>
 </body>
 </html>
