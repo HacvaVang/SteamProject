@@ -1,6 +1,5 @@
 <?php
 $styles = [ASSET_URL . '/assets/css/login.css'];
-$scripts = [ASSET_URL . '/assets/js/login.css'];
 ?>
 
 <h1 class="login-title">Sign In</h1>

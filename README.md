@@ -14,6 +14,30 @@ Truy cập web tại đường dẫn sau:
 http://localhost:8000
 ````
 
+## Xuất HTML/CSS/JS cho từng trang
+
+Để tạo bộ giao diện tĩnh cho từng trang (phục vụ nộp BTL đợt 1), chạy ở thư mục gốc repository:
+
+```bash
+python3 SteamProject/scripts/export_page_packs.py
+```
+
+Script tự bật PHP server tạm thời trên cổng `8765`, render các trang GET của Store,
+Admin và đăng nhập/đăng ký, rồi lưu mỗi trang cùng CSS/JS và tài nguyên nội bộ
+đang được tham chiếu vào `SteamProject/exports/page-packs/`. Server sẽ tự dừng
+sau khi xuất xong. Các trang chi tiết dùng mẫu `id=1`; nếu dữ liệu hiện tại không
+có ID này, trang vẫn được xuất với nội dung fallback của ứng dụng.
+
+Có thể đổi thư mục xuất hoặc dùng một server đang chạy:
+
+```bash
+python3 SteamProject/scripts/export_page_packs.py --output ./page-packs
+python3 SteamProject/scripts/export_page_packs.py --base-url http://localhost:8000
+```
+
+Mở file `index.html` trong thư mục của từng trang để xem. Các thao tác cần backend
+PHP/SQLite (đăng nhập, gửi form, giỏ hàng...) không hoạt động trong bản tĩnh.
+
 ## Tree directory
 ```
 SteamProject/
