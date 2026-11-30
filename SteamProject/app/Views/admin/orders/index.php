@@ -63,58 +63,18 @@ $orders = $isAdmin && $tab === 'orders'
     : [];
 $activeCartCount = count(array_filter($allCarts, static fn(array $cart): bool => $cart['status'] === 'active'));
 $pendingOrderCount = count(array_filter($allOrders, static fn(array $order): bool => $order['status'] === 'pending'));
+$adminPage = 'orders';
+$adminCrumb = ['Commerce'];
+$adminHeading = 'Giỏ hàng & đơn hàng';
+$adminBackLink = ['label' => 'Quay lại Store', 'href' => '/products'];
+ob_start();
 ?>
-<section class="adminProductsWrap adminCommerceWrap" aria-label="Quản lý giỏ hàng và đơn hàng">
-  <aside class="adminSidebar" aria-label="Điều hướng quản trị">
-    <a class="adminBrand" href="/admin/products">
-      <span class="adminBrandMark" aria-hidden="true">S</span>
-      <span class="adminBrandText"><strong>Steam</strong><small>ADMIN PANEL</small></span>
-    </a>
-    <p class="adminNavLabel">MENU</p>
-    <nav class="adminSidebarNav">
-      <a class="adminNavLink" href="/admin/products">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM14 4h6v4h-6zM14 11h6v9h-6zM4 14h7v6H4z"/></svg>
-        <span>Sản phẩm</span>
-      </a>
-      <a class="adminNavLink" href="/admin/news">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11v16H5zM16 8h3v10a2 2 0 0 1-2 2M8 8h5M8 12h5M8 16h3"/></svg>
-        <span>Tin tức</span>
-      </a>
-      <a class="adminNavLink" href="/admin/qa">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/></svg>
-        <span>Q&amp;A</span>
-      </a>
-      <a class="adminNavLink is-active" href="/admin/orders" aria-current="page">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM8 9h8M8 13h8M8 17h4"/></svg>
-        <span>Giỏ hàng &amp; đơn hàng</span>
-      </a>
-      <a class="adminNavLink" href="/admin/faqs">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M9.8 9a2.3 2.3 0 1 1 3.8 1.7c-1 .8-1.6 1.2-1.6 2.8M12 17h.01"/></svg>
-        <span>FAQ</span>
-      </a>
-    </nav>
-    <div class="adminSidebarBottom">
-      <a class="adminNavLink" href="/products">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7M5 10v10h14V10M9 20v-6h6v6"/></svg>
-        <span>Quay lại Store</span>
-      </a>
-      <div class="adminSidebarUser">
-        <span class="adminAvatar" aria-hidden="true">A</span>
-        <span><strong><?= $isAdmin ? 'Administrator' : 'Guest' ?></strong><small><?= $isAdmin ? 'Quản trị viên' : 'Chưa có quyền Admin' ?></small></span>
-      </div>
-    </div>
-  </aside>
-
-  <div class="adminDashboardMain">
-    <header class="adminTopbar">
-      <div>
-        <p class="adminBreadcrumb">Admin <span>/</span> Commerce</p>
-        <h1>Giỏ hàng &amp; đơn hàng</h1>
-      </div>
-      <a href="/admin/products" class="adminButton adminButtonSecondary">Quản lý sản phẩm</a>
-    </header>
-
-    <div class="adminDashboardContent">
+<div class="flex flex-wrap items-center gap-2">
+  <a href="/admin/products" class="adminButton adminButtonSecondary">Quản lý sản phẩm</a>
+</div>
+<?php
+$adminActionsHtml = ob_get_clean();
+?>
       <?php if (!$isAdmin): ?>
         <section class="adminLockedBox" aria-label="Yêu cầu quyền Admin">
           <span class="adminLockIcon" aria-hidden="true">!</span>
@@ -363,6 +323,3 @@ $pendingOrderCount = count(array_filter($allOrders, static fn(array $order): boo
           <?php endif; ?>
         </section>
       <?php endif; ?>
-    </div>
-  </div>
-</section>

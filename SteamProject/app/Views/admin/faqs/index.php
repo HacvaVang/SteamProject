@@ -1,10 +1,16 @@
 <?php
 require_once __DIR__ . '/../../../Helpers/product_data.php';   // isAdminUser()
 require_once __DIR__ . '/../../../Helpers/functions.php';
+require_once __DIR__ . '/../../../Helpers/admin_ui.php';
 require_once __DIR__ . '/../../../Helpers/faq_data.php';
 
-$styles  = ['/public/assets/css/support.css'];
-$scripts = [];
+$adminPage    = 'faq';
+$adminCrumb   = ['FAQ'];
+$adminHeading = 'Quản lý FAQ';
+$adminActions = [
+    ['Xem trang FAQ', '/app/Views/faq/index.php', false],
+    ['Mở Store', '/products', true],
+];
 
 $data        = getFaqData();
 $categories  = $data['categories'];
@@ -30,18 +36,18 @@ if ($isAdmin && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $isEdit   = $form['id'] > 0;
 
         if ($titleLen < 5 || $titleLen > 150) {
-            $error = 'Title must be 5-150 characters.';
+            $error = 'Tiêu đề phải từ 5 đến 150 ký tự.';
         } elseif (!in_array($form['cat'], $categories, true)) {
-            $error = 'Choose a valid category.';
+            $error = 'Vui lòng chọn danh mục hợp lệ.';
         } elseif ($bodyLen < 10 || $bodyLen > 5000) {
-            $error = 'Content must be 5000 characters or fewer, and at least 10.';
+            $error = 'Nội dung phải từ 10 đến 5000 ký tự.';
         } elseif ($isEdit && !isset($data['faqs'][$form['id']])) {
-            $error = 'The article you are editing no longer exists.';
+            $error = 'Bài viết đang sửa không còn tồn tại.';
         } else {
             $blocks = faqTextToBody($form['body']);
 
             if (!$blocks) {
-                $error = 'Content cannot be empty.';
+                $error = 'Nội dung không được để trống.';
             } else {
                 if (!$isEdit) {
                     $form['id'] = $data['faqs'] ? max(array_keys($data['faqs'])) + 1 : 1;
@@ -78,97 +84,149 @@ if ($isAdmin && $error === '' && $editId > 0 && isset($data['faqs'][$editId])) {
     $form = ['id' => $editId, 'title' => $f['title'], 'cat' => $f['cat'], 'body' => faqBodyToText($f['body'])];
 }
 
+/* ---- Search + stats ---- */
+$search  = trim(mb_substr((string) ($_GET['q'] ?? ''), 0, 100));
+$visible = array_filter($data['faqs'], function ($f) use ($search) {
+    return $search === '' || mb_stripos($f['title'], $search) !== false;
+});
+$recent = count(array_filter($data['faqs'], function ($f) {
+    return strtotime($f['updated']) >= strtotime('-30 days');
+}));
+
+$stats = [
+    ['label' => 'Tổng bài viết',    'value' => count($data['faqs']), 'note' => 'Bài trong trung tâm hỗ trợ', 'tone' => 'Blue',   'icon' => 'doc'],
+    ['label' => 'Danh mục',         'value' => count($categories),   'note' => 'Nhóm câu hỏi',               'tone' => 'Green',  'icon' => 'tag'],
+    ['label' => 'Cập nhật gần đây', 'value' => $recent,              'note' => 'Trong 30 ngày qua',          'tone' => 'Orange', 'icon' => 'clock'],
+    ['label' => 'Kết quả tìm kiếm', 'value' => count($visible),      'note' => 'Bài phù hợp bộ lọc',         'tone' => 'Purple', 'icon' => 'zoom'],
+];
+
 $notices = [
-    'created' => 'Article created.',
-    'saved'   => 'Changes saved.',
-    'deleted' => 'Article deleted.',
+    'created' => 'Đã thêm bài viết.',
+    'saved'   => 'Đã lưu thay đổi.',
+    'deleted' => 'Đã xóa bài viết.',
 ];
 $msg = (string) ($_GET['msg'] ?? '');
 ?>
-<section class="support-page admin-faq" aria-label="FAQ management">
-
-    <p class="breadcrumb">Admin &gt; FAQ</p>
-    <h1 class="support-title">FAQ Management</h1>
 
 <?php if (!$isAdmin): ?>
 
-    <div class="side-box">
-        <h3>Access restricted</h3>
-        <p>This page is only available to admin accounts. Use the mode switch at the bottom of the page to test as admin.</p>
-        <a class="btn-blue" href="/login">Sign in as admin</a>
-    </div>
+    <?php require __DIR__ . '/../partials/locked.php'; ?>
 
 <?php else: ?>
 
     <?php if (isset($notices[$msg])): ?>
-        <p class="notice" role="status"><?= e($notices[$msg]) ?></p>
+        <div class="adminAlertSuccess" role="status"><?= e($notices[$msg]) ?></div>
     <?php elseif ($msg === 'error'): ?>
-        <p class="alert-error" role="alert">The action could not be completed.</p>
+        <div class="adminAlertError" role="alert">Không thể hoàn tất thao tác.</div>
     <?php endif; ?>
 
-    <?php if ($error !== ''): ?>
-        <p class="alert-error" role="alert"><?= e($error) ?></p>
-    <?php endif; ?>
+    <?php require __DIR__ . '/../partials/stats.php'; ?>
 
     <!-- Add / edit form -->
-    <form method="POST" action="<?= e(BASE_URL) ?>/admin/faqs" class="qa-form" id="faqForm">
+    <form method="POST" action="<?= e(BASE_URL) ?>/admin/faqs" class="adminProductForm" id="faqForm">
         <input type="hidden" name="action" value="save">
         <input type="hidden" name="id" value="<?= (int) $form['id'] ?>">
 
-        <h2 class="form-heading"><?= $form['id'] ? 'Edit article #' . (int) $form['id'] : 'Add a new article' ?></h2>
+        <div class="adminPanelHeader">
+            <div>
+                <h2 class="adminFormHeading"><?= $form['id'] ? 'Sửa bài viết #' . (int) $form['id'] : 'Thêm bài viết mới' ?></h2>
+                <p>Nội dung sẽ hiển thị ở trang FAQ công khai.</p>
+            </div>
+        </div>
 
-        <label for="faqTitle">Title</label>
-        <input id="faqTitle" name="title" type="text" required minlength="5" maxlength="150"
-               value="<?= e($form['title']) ?>" placeholder="5-150 characters">
+        <?php if ($error !== ''): ?>
+            <div class="adminAlertError" role="alert"><?= e($error) ?></div>
+        <?php endif; ?>
 
-        <label for="faqCat">Category</label>
-        <select id="faqCat" name="cat" required>
-            <?php foreach ($categories as $c): ?>
-                <option value="<?= e($c) ?>"<?= $form['cat'] === $c ? ' selected' : '' ?>><?= e($c) ?></option>
-            <?php endforeach; ?>
-        </select>
+        <div class="adminFormGrid">
+            <div class="adminField">
+                <label for="faqTitle">Tiêu đề</label>
+                <input id="faqTitle" name="title" type="text" required minlength="5" maxlength="150"
+                       value="<?= e($form['title']) ?>">
+            </div>
 
-        <label for="faqBody">Content</label>
-        <textarea id="faqBody" name="body" rows="14" required minlength="10" maxlength="5000"><?= e($form['body']) ?></textarea>
-        <p class="form-note">
-            Separate blocks with a blank line. Start a line with <code># </code> for a heading,
-            <code>- </code> for a bullet, or <code>1. </code> for a numbered step. Other text is a paragraph.
-        </p>
+            <div class="adminField">
+                <label for="faqCat">Danh mục</label>
+                <select id="faqCat" name="cat" required>
+                    <?php foreach ($categories as $c): ?>
+                        <option value="<?= e($c) ?>"<?= $form['cat'] === $c ? ' selected' : '' ?>><?= e($c) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
 
-        <div class="mod-actions">
-            <button type="submit" class="btn-green"><?= $form['id'] ? 'Save changes' : 'Add article' ?></button>
-            <?php if ($form['id']): ?>
-                <a class="btn-blue" href="<?= e(BASE_URL) ?>/admin/faqs">Cancel</a>
-            <?php endif; ?>
+            <div class="adminField adminFieldFull">
+                <label for="faqBody">Nội dung</label>
+                <textarea id="faqBody" name="body" rows="12" required minlength="10" maxlength="5000" class="adminMono"><?= e($form['body']) ?></textarea>
+                <p class="adminFieldNote">
+                    Các khối cách nhau một dòng trống. Dòng bắt đầu bằng <code># </code> là tiêu đề,
+                    <code>- </code> là gạch đầu dòng, <code>1. </code> là bước đánh số. Còn lại là đoạn văn.
+                </p>
+            </div>
+        </div>
+
+        <div class="adminFormFooter">
+            <span class="adminFormHint">Tiêu đề và nội dung là bắt buộc.</span>
+            <div class="adminRowActions">
+                <?php if ($form['id']): ?>
+                    <a class="adminButton adminButtonSecondary" href="<?= e(BASE_URL) ?>/admin/faqs">Hủy sửa</a>
+                <?php endif; ?>
+                <button type="submit" class="adminButton adminButtonPrimary"><?= $form['id'] ? 'Lưu thay đổi' : 'Thêm bài viết' ?></button>
+            </div>
         </div>
     </form>
 
     <!-- Article list -->
-    <h2 class="list-heading">Articles (<?= count($data['faqs']) ?>)</h2>
-
-    <?php if (!$data['faqs']): ?>
-        <p class="empty">No articles yet.</p>
-    <?php endif; ?>
-
-    <?php foreach ($data['faqs'] as $id => $faq): ?>
-        <div class="faq-admin-row">
-            <div class="faq-admin-info">
-                <span class="faq-row-title">#<?= (int) $id ?> &mdash; <?= e($faq['title']) ?></span>
-                <span class="q-meta"><?= e($faq['cat']) ?> &middot; updated <?= e(format_date($faq['updated'])) ?></span>
-            </div>
-            <div class="mod-actions">
-                <a class="btn-blue" href="/faq/detail?id=<?= (int) $id ?>">View</a>
-                <a class="btn-blue" href="<?= e(BASE_URL) ?>/admin/faqs?edit=<?= (int) $id ?>#faqForm">Edit</a>
-                <form method="POST" action="<?= e(BASE_URL) ?>/admin/faqs" class="inline-form"
-                      onsubmit="return confirm('Delete this article permanently?');">
-                    <input type="hidden" name="action" value="delete">
-                    <input type="hidden" name="id" value="<?= (int) $id ?>">
-                    <button type="submit" class="btn-red">Delete</button>
-                </form>
+    <section class="adminCatalogPanel" aria-label="Danh sách bài viết">
+        <div class="adminPanelHeader adminCatalogHeader">
+            <div>
+                <h2 class="adminFormHeading">Danh sách bài viết</h2>
+                <p>Quản lý nội dung và danh mục của từng bài FAQ.</p>
             </div>
         </div>
-    <?php endforeach; ?>
+
+        <form method="GET" action="<?= e(BASE_URL) ?>/admin/faqs" class="adminSearchForm" role="search">
+            <div class="adminSearchBox">
+                <?= adminIcon('search') ?>
+                <input type="search" name="q" class="adminSearchInput" value="<?= e($search) ?>" maxlength="100"
+                       placeholder="Tìm theo tiêu đề bài viết..." aria-label="Tìm bài viết">
+            </div>
+            <button type="submit" class="adminButton adminButtonSecondary">Tìm kiếm</button>
+        </form>
+
+        <div class="adminTableWrap">
+            <table class="adminTable">
+                <thead>
+                    <tr><th>Bài viết</th><th>Danh mục</th><th>Cập nhật</th><th></th></tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($visible as $id => $faq): ?>
+                        <tr class="adminProductRow">
+                            <td class="adminCellMain">
+                                <a class="adminCellTitle" href="/app/Views/faq/detail.php?id=<?= (int) $id ?>"><?= e($faq['title']) ?></a>
+                                <span class="adminCellMeta">#<?= (int) $id ?></span>
+                            </td>
+                            <td><span class="adminStatusPill is-neutral"><?= e($faq['cat']) ?></span></td>
+                            <td><?= e(format_date($faq['updated'])) ?></td>
+                            <td>
+                                <div class="adminRowActions">
+                                    <a class="adminButton adminButtonSmall adminButtonSecondary"
+                                       href="<?= e(BASE_URL) ?>/admin/faqs?edit=<?= (int) $id ?>#faqForm">Sửa</a>
+                                    <form method="POST" action="<?= e(BASE_URL) ?>/admin/faqs" class="inlineDeleteForm"
+                                          data-confirm="Xóa bài viết này vĩnh viễn?">
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="id" value="<?= (int) $id ?>">
+                                        <button type="submit" class="adminButton adminButtonSmall adminButtonDanger">Xóa</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+            <?php if (!$visible): ?>
+                <p class="adminEmptyState">Không có bài viết nào.</p>
+            <?php endif; ?>
+        </div>
+    </section>
 
 <?php endif; ?>
-
-</section>
