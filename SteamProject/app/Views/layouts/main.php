@@ -67,7 +67,6 @@ $safeCurrRoute = htmlspecialchars($currRoute, ENT_QUOTES, 'UTF-8');
 
     <link rel="stylesheet" href="/public/assets/css/layout.css">
     <link rel="stylesheet" href="/public/assets/css/style.css">
-    <link rel="stylesheet" href="/public/assets/css/responsive.css">
 
     <?php foreach ($styles ?? [] as $css): ?>
         <link rel="stylesheet" href="<?= htmlspecialchars($css) ?>">
