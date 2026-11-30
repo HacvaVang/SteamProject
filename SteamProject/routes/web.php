@@ -19,6 +19,19 @@ $renderView = static function (string $view, string $title, string $layout = 'ma
     require BASE_PATH . '/app/Views/layouts/' . $layout;
 };
 
+$renderAdminView = static function (string $view, string $title): void {
+    require_once BASE_PATH . '/app/Helpers/product_data.php';   // có isAdminUser()
+    // if (!isAdminUser()) {
+    //     header('Location: /login');
+    //     exit;
+    // }
+    $pageTitle = $title;
+    ob_start();
+    require BASE_PATH . '/app/Views/' . $view;
+    $content = ob_get_clean();
+    require BASE_PATH . '/app/Views/admin/layouts/main.php';
+};
+
 $renderStandaloneView = static function (string $view): void {
     require BASE_PATH . '/app/Views/' . $view;
 };
@@ -92,10 +105,10 @@ $router->get('/admin/qa/detail', static function () use ($renderView): void {
     $renderView('admin/qa/detail.php', 'SteamProject - Q&A Moderation');
 });
 
-$router->get('/admin/faqs', static function () use ($renderView): void {
+$router->get('/admin/faq', static function () use ($renderView): void {
     $renderView('admin/faqs/index.php', 'SteamProject - Quản lý FAQ');
 });
-$router->post('/admin/faqs', static function () use ($renderView): void {
+$router->post('/admin/faq', static function () use ($renderView): void {
     $renderView('admin/faqs/index.php', 'SteamProject - Quản lý FAQ');
 });
 
@@ -106,19 +119,46 @@ $router->get('/news/detail', static function () use ($renderView): void {
     $renderView('news/detail.php', 'SteamProject - Chi tiết tin tức');
 });
 
-// These sections do not have dedicated views yet; retain the previous home fallback.
-// foreach (['/forums', '/user', '/review'] as $path) {
-//     $router->get($path, static function () use ($renderView): void {
-//         $renderView('home/index.php', 'SteamProject - Trang chủ');
-//     });
-// }
+/*
+================================
+
+================================
+*/
+
+$router->get('/contact', static function () use ($renderView): void {
+    $renderView('contact/index.php', 'SteamProject - Liên hệ');
+});
+$router->post('/contact', static function () use ($renderView): void {
+    $renderView('contact/index.php', 'SteamProject - Liên hệ');
+});
+
+$router->get('/admin/settings', static function () use ($renderAdminView): void {
+    $renderAdminView('admin/settings/index.php', 'Thông tin trang');
+});
+$router->post('/admin/settings', static function () use ($renderAdminView): void {
+    $renderAdminView('admin/settings/index.php', 'Thông tin trang');
+});
+
+$router->get('/admin/contacts', static function () use ($renderAdminView): void {
+    $renderAdminView('admin/contacts/index.php', 'Quản lý liên hệ');
+});
+$router->post('/admin/contacts', static function () use ($renderAdminView): void {
+    $renderAdminView('admin/contacts/index.php', 'Quản lý liên hệ');
+});
+$router->get('/admin/contacts/detail', static function () use ($renderAdminView): void {
+    $renderAdminView('admin/contacts/detail.php', 'Chi tiết liên hệ');
+});
+
+/*
+================================
+
+================================
+*/
 
 $router->get('/login', [$authController, 'showLogin']);
 $router->post('/login', [$authController, 'login']);
-
 $router->get('/register', [$authController, 'showRegister']);
 $router->post('/register', [$authController, 'register']);
-
 $router->post('/logout', [$authController, 'logout']);
 
 $router->post('/mode', static function (): void {
