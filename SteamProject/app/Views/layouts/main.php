@@ -82,7 +82,7 @@ $safeCurrRoute = htmlspecialchars($currRoute, ENT_QUOTES, 'UTF-8');
   <main class="content-wrap">
     <?= $content ?? '' ?>
   </main>
-  <div class="globalSwitchWrap">
+  <div class="globalSwitchWrap" hidden>
     <nav class="modeSwitchBar" aria-label="Chuyển đổi chế độ Admin / Store">
       <span class="modeSwitchLabel">
         Chế độ hiện tại: <strong><?= $isAdmin ? 'Admin' : ($isLoggedIn ? 'User thường' : 'Khách') ?></strong>

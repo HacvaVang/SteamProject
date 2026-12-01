@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import ipaddress
+from http.cookiejar import Cookie, CookieJar
 from html.parser import HTMLParser
 import os
 from pathlib import Path, PurePosixPath
@@ -13,8 +15,8 @@ import sys
 import tempfile
 import time
 from urllib.error import HTTPError, URLError
-from urllib.parse import urljoin, urlparse
-from urllib.request import urlopen
+from urllib.parse import urlencode, urljoin, urlparse
+from urllib.request import HTTPCookieProcessor, Request, build_opener, urlopen
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -94,18 +96,99 @@ def local_asset_path(url: str, base_url: str) -> Path | None:
     return None
 
 
+def parse_session_cookie(value: str) -> tuple[str, str]:
+    name, separator, cookie_value = value.strip().partition("=")
+    if (
+        not separator
+        or not re.fullmatch(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+", name)
+        or not cookie_value
+        or any(ord(char) < 33 or ord(char) > 126 or char in ';,"\\' for char in cookie_value)
+    ):
+        raise ValueError("Cookie không hợp lệ. Dùng định dạng NAME=VALUE.")
+    return name, cookie_value
+
+
 class PageExporter:
-    def __init__(self, base_url: str, output_dir: Path) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        output_dir: Path,
+        session_cookie: tuple[str, str] | None = None,
+    ) -> None:
         self.base_url = base_url.rstrip("/")
         self.output_dir = output_dir
         self.failures: list[str] = []
+        self.exported_pages = 0
+        parsed_base_url = urlparse(self.base_url)
+        host = parsed_base_url.hostname
+        if host is None or parsed_base_url.scheme.lower() not in {"http", "https"}:
+            raise ValueError("Base URL phải dùng HTTP(S) và có hostname hợp lệ.")
 
-    def request(self, url: str) -> tuple[bytes, int]:
+        self.cookie_jar = CookieJar()
+        if session_cookie is not None:
+            cookie_name, cookie_value = session_cookie
+            self.cookie_jar.set_cookie(
+                Cookie(
+                    version=0,
+                    name=cookie_name,
+                    value=cookie_value,
+                    port=None,
+                    port_specified=False,
+                    domain=host,
+                    domain_specified=False,
+                    domain_initial_dot=False,
+                    path="/",
+                    path_specified=True,
+                    secure=parsed_base_url.scheme.lower() == "https",
+                    expires=None,
+                    discard=True,
+                    comment=None,
+                    comment_url=None,
+                    rest={},
+                    rfc2109=False,
+                )
+            )
+        self.opener = build_opener(HTTPCookieProcessor(self.cookie_jar))
+
+    def request(self, url: str, data: bytes | None = None) -> tuple[bytes, int, str]:
         try:
-            with urlopen(url, timeout=20) as response:
-                return response.read(), response.status
+            request = Request(url, data=data) if data is not None else url
+            with self.opener.open(request, timeout=20) as response:
+                return response.read(), response.status, response.url
         except HTTPError as error:
-            return error.read(), error.code
+            return error.read(), error.code, error.url
+
+    def enable_local_demo_admin(self) -> None:
+        parsed_base_url = urlparse(self.base_url)
+        host = parsed_base_url.hostname or ""
+        try:
+            is_loopback = ipaddress.ip_address(host).is_loopback
+        except ValueError:
+            is_loopback = host.lower() == "localhost"
+        if not is_loopback:
+            raise RuntimeError(
+                "Không có session cookie: chỉ được bật admin demo trên localhost."
+            )
+
+        payload = urlencode(
+            {"switch_mode": "grant_admin", "return_page": "admin_products"}
+        ).encode("ascii")
+        _, status, final_url = self.request(f"{self.base_url}/mode", data=payload)
+        expected = urlparse(f"{self.base_url}/admin/products")
+        final = urlparse(final_url)
+        if status >= 400 or final.netloc != expected.netloc or final.path != expected.path:
+            raise RuntimeError("Không thể khởi tạo session admin demo trên localhost.")
+
+    def verify_admin_session(self) -> None:
+        admin_url = f"{self.base_url}/admin/products"
+        _, status, final_url = self.request(admin_url)
+        expected = urlparse(admin_url)
+        final = urlparse(final_url)
+        if status >= 400 or final.netloc != expected.netloc or final.path != expected.path:
+            raise RuntimeError(
+                "PHP session cookie không có quyền admin hoặc đã hết hạn. "
+                "Lấy cookie từ phiên admin đang đăng nhập rồi thử lại."
+            )
 
     def fetch_asset(self, asset_url: str, page_dir: Path, page_url: str) -> str | None:
         output_path = local_asset_path(asset_url, page_url)
@@ -115,7 +198,7 @@ class PageExporter:
         absolute_url = urljoin(page_url, asset_url)
         target = page_dir / output_path
         try:
-            content, status = self.request(absolute_url)
+            content, status, _ = self.request(absolute_url)
             if status >= 400:
                 raise OSError(f"HTTP {status}")
         except (OSError, URLError, TimeoutError) as error:
@@ -163,9 +246,22 @@ class PageExporter:
         page_dir = self.output_dir / slug
         page_dir.mkdir(parents=True, exist_ok=True)
         try:
-            content, status = self.request(page_url)
+            content, status, final_url = self.request(page_url)
         except (OSError, URLError, TimeoutError) as error:
             self.failures.append(f"{page_url}: {error}")
+            return
+
+        if status >= 400:
+            self.failures.append(f"{page_url}: HTTP {status}")
+            return
+        expected = urlparse(page_url)
+        final = urlparse(final_url)
+        if expected.path.startswith("/admin/") and (
+            final.netloc != expected.netloc or final.path != expected.path
+        ):
+            self.failures.append(
+                f"{page_url}: phiên admin không hợp lệ (đã chuyển hướng tới {final.path})"
+            )
             return
 
         html = content.decode("utf-8", errors="replace")
@@ -182,6 +278,7 @@ class PageExporter:
             html = html.replace(f"'{original}'", f"'{relative}'")
 
         (page_dir / "index.html").write_text(html, encoding="utf-8")
+        self.exported_pages += 1
         print(f"[{status}] {title}: {page_dir / 'index.html'}")
 
 
@@ -210,8 +307,19 @@ def main() -> int:
         "--base-url",
         help="Dùng site đang chạy sẵn thay vì tự bật PHP server, ví dụ http://localhost:8000",
     )
+    parser.add_argument(
+        "--session-cookie",
+        default=os.environ.get("STEAMPROJECT_SESSION_COOKIE"),
+        help="Cookie admin dạng NAME=VALUE; nếu bỏ qua, chỉ localhost mới tự bật admin demo.",
+    )
     parser.add_argument("--port", type=int, default=8765, help="Cổng PHP server tự bật (mặc định: 8765)")
     args = parser.parse_args()
+    session_cookie = None
+    if args.session_cookie:
+        try:
+            session_cookie = parse_session_cookie(args.session_cookie)
+        except ValueError as error:
+            parser.error(str(error))
 
     server: subprocess.Popen[bytes] | None = None
     log_file = tempfile.TemporaryFile()
@@ -226,7 +334,10 @@ def main() -> int:
             )
             wait_for_server(base_url, server)
 
-        exporter = PageExporter(base_url, args.output.resolve())
+        exporter = PageExporter(base_url, args.output.resolve(), session_cookie)
+        if session_cookie is None:
+            exporter.enable_local_demo_admin()
+        exporter.verify_admin_session()
         args.output.mkdir(parents=True, exist_ok=True)
         for slug, route, title in PAGES:
             exporter.export_page(slug, route, title)
@@ -235,9 +346,9 @@ def main() -> int:
             print("\nMột số tài nguyên không tải được:", file=sys.stderr)
             for failure in exporter.failures:
                 print(f"- {failure}", file=sys.stderr)
-        print(f"\nĐã xuất {len(PAGES)} trang vào: {args.output.resolve()}")
+        print(f"\nĐã xuất {exporter.exported_pages}/{len(PAGES)} trang vào: {args.output.resolve()}")
         return 1 if exporter.failures else 0
-    except (OSError, RuntimeError) as error:
+    except (OSError, RuntimeError, ValueError) as error:
         print(f"Lỗi xuất trang: {error}", file=sys.stderr)
         if server is not None and server.poll() is not None:
             log_file.seek(0)

@@ -171,6 +171,12 @@ $router->post('/register', [$authController, 'register']);
 $router->post('/logout', [$authController, 'logout']);
 
 $router->post('/mode', static function (): void {
+    $clientAddress = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    if (!in_array($clientAddress, ['127.0.0.1', '::1'], true)) {
+        http_response_code(403);
+        exit;
+    }
+
     $targetMode = (string) ($_POST['switch_mode'] ?? '');
     $returnPage = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) ($_POST['return_page'] ?? 'home'));
     $returnPaths = [
