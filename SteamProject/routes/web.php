@@ -21,8 +21,8 @@ $renderView = static function (string $view, string $title, string $layout = 'ma
 
 $renderAdminView = static function (string $view, string $title): void {
     require_once BASE_PATH . '/app/Helpers/product_data.php';
-    // $isAdmin = isAdminUser();
-    if (!isAdminUser()) {
+    $isAdmin = isAdminUser();
+    if (!$isAdmin) {
         header('Location: /login');
         exit;
     }
