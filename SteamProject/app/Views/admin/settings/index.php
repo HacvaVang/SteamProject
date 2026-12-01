@@ -4,6 +4,11 @@ require_once __DIR__ . '/../../../Helpers/csrf.php';
 require_once __DIR__ . '/../../../Helpers/settings_data.php';
 require_once __DIR__ . '/../../../Helpers/upload.php';
 
+if (!$isAdmin) {
+    require __DIR__ . '/../partials/locked.php';
+    return;
+}
+
 $activeMenu = 'settings';
 $scripts    = ['/public/assets/js/admin.js'];
 
