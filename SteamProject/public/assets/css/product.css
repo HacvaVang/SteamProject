@@ -485,12 +485,14 @@
     gap: 14px;
 }
 
+.detailCommunityLink,
 .detailReviewLink {
     color: #66c0f4;
     text-decoration: none;
     font-size: 14px;
 }
 
+.detailCommunityLink:hover,
 .detailReviewLink:hover {
     color: #ffffff;
     text-decoration: underline;

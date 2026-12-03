@@ -3,9 +3,11 @@
 require_once BASE_PATH . '/app/Controllers/HomeController.php';
 require_once BASE_PATH . '/app/Controllers/AuthController.php';
 require_once BASE_PATH . '/app/Controllers/CartController.php';
+require_once BASE_PATH . '/app/Controllers/NewsController.php';
 
 $authController = new AuthController();
 $cartController = new CartController();
+$newsController = new NewsController();
 
 $renderView = static function (string $view, string $title, string $layout = 'main.php'): void {
     $content = '';
@@ -97,6 +99,17 @@ $router->get('/admin/news', static function () use ($renderAdminView): void {
 $router->post('/admin/news', static function () use ($renderAdminView): void {
     $renderAdminView('admin/news/index.php', 'SteamProject - Quản lý tin tức');
 });
+$router->get('/admin/news/data', [$newsController, 'data']);
+$router->post('/admin/news/save', [$newsController, 'save']);
+$router->post('/admin/news/delete', [$newsController, 'delete']);
+$router->post('/admin/news/comment', [$newsController, 'moderateComment']);
+$router->post('/news/comment', [$newsController, 'comment']);
+$router->post('/news/post', [$newsController, 'createPost']);
+$router->post('/news/post-comment', [$newsController, 'createPostComment']);
+$router->post('/admin/news/post', [$newsController, 'moderatePost']);
+$router->post('/admin/news/post-comment', [$newsController, 'moderatePostComment']);
+$router->post('/admin/news/post-save', [$newsController, 'savePost']);
+$router->post('/admin/news/comment-save', [$newsController, 'saveComment']);
 
 $router->get('/admin/qa', static function () use ($renderAdminView): void {
     $renderAdminView('admin/qa/index.php', 'Steam Admin - Q&A');

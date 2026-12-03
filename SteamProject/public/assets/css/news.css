@@ -390,3 +390,20 @@ body { background: #1b2838; }
 .backTop.show { opacity: 1; pointer-events: auto; }
 .backTop:hover { background: #3a82b8; }
 @media (max-width: 820px) { .fRow { flex-direction: column; } .fCell { flex: none; } }
+
+/* Per-product hub: banner extras, product switcher and chooser */
+.tagChips { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .75rem; }
+.tagChip { background: rgba(103,193,245,.18); color: #67c1f5; font-size: .75rem; padding: .15rem .55rem; border-radius: 2px; }
+.priceOld { color: #738895; font-size: .9rem; }
+.priceTag.sale { background: #4c6b22; border-color: #4c6b22; color: #beee11; }
+.capsuleBig { background-size: cover; }
+.hubSwitch { margin: 0 .75rem 0 auto; max-width: 240px; }
+.chooserNote { color: var(--muted); margin: .5rem 0 1rem; }
+.chooserGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .8rem; }
+.chooserCard { display: flex; flex-direction: column; background: #0f1b27; color: var(--text); overflow: hidden; border: 1px solid transparent; }
+.chooserCard:hover { border-color: #67c1f5; color: #fff; }
+.chooserImg { height: 130px; background-color: #1b2838; }
+.chooserInfo { padding: .75rem .9rem 1rem; }
+.chooserName { color: #fff; font-size: 1.1rem; font-weight: 600; overflow-wrap: anywhere; }
+.chooserInfo .tagChips { margin-top: .5rem; }
+@media (max-width: 575px) { .hubHeadTop { flex-wrap: wrap; gap: .5rem; } .hubSwitch { margin-left: 0; order: 3; max-width: 100%; flex-basis: 100%; } }
