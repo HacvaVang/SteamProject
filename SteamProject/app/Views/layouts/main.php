@@ -30,6 +30,7 @@ $routeNames = [
     '/admin/qa' => 'admin_qa',
     '/admin/faqs' => 'admin_faqs',
     '/contact' => 'contact',
+    '/admin' => 'admin'
 ];
 $currRoute = $routeNames[$requestPath] ?? 'home';
 if (in_array($currRoute, ['products', 'product', 'cart'], true)) {
@@ -87,6 +88,7 @@ $safeCurrRoute = htmlspecialchars($currRoute, ENT_QUOTES, 'UTF-8');
   <main class="content-wrap">
     <?= $content ?? '' ?>
   </main>
+  <?php if ($isAdmin): ?>
   <div class="globalSwitchWrap">
     <nav class="modeSwitchBar" aria-label="Chuyển đổi chế độ Admin / Store">
       <span class="modeSwitchLabel">
@@ -132,6 +134,7 @@ $safeCurrRoute = htmlspecialchars($currRoute, ENT_QUOTES, 'UTF-8');
       </div>
     </nav>
   </div>
+  <?php endif; ?>
   <?php include_once __DIR__ . '/footer.html'; ?>
 
   <?php foreach ($scripts ?? [] as $js): ?>

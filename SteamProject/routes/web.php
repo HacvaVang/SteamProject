@@ -161,6 +161,11 @@ $router->post('/contact', static function () use ($renderView): void {
 $router->get('/admin/settings', static function () use ($renderAdminView): void {
     $renderAdminView('admin/settings/index.php', 'Thông tin trang');
 });
+
+$router->get('/admin', static function (): void {
+    header('Location: /admin/settings', true, 302);
+    exit;
+});
 $router->post('/admin/settings', static function () use ($renderAdminView): void {
     $renderAdminView('admin/settings/index.php', 'Thông tin trang');
 });
