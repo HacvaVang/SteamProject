@@ -8,15 +8,47 @@ $scripts = [
 ];
 
 $isLoggedIn = currentAuthenticatedUser() !== null;
-$rawQuery = trim((string) ($_GET['q'] ?? ''));
+$rawQuery = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
 $searchQuery = htmlspecialchars($rawQuery, ENT_QUOTES, 'UTF-8');
+$rawTag = is_string($_GET['tag'] ?? null) ? trim($_GET['tag']) : '';
+$tagQuery = htmlspecialchars($rawTag, ENT_QUOTES, 'UTF-8');
 
 $allProducts = getStoreProducts(is_array($products ?? null) ? $products : []);
-$searchMatches = $allProducts;
+$normalizedTag = normalizeCatalogSearchText($rawTag);
+$tagMatches = $normalizedTag === ''
+    ? $allProducts
+    : array_values(array_filter($allProducts, static function (array $item) use ($normalizedTag): bool {
+        foreach (is_array($item['tags'] ?? null) ? $item['tags'] : [] as $tag) {
+            if (normalizeCatalogSearchText((string) $tag) === $normalizedTag) {
+                return true;
+            }
+        }
+        return false;
+    }));
+$tagMatchedIds = array_fill_keys(array_map(
+    static fn(array $item): string => (string) ($item['id'] ?? $item['game_id'] ?? ''),
+    $tagMatches
+), true);
+$availableTagsByKey = [];
+foreach ($allProducts as $item) {
+    foreach (is_array($item['tags'] ?? null) ? $item['tags'] : [] as $tag) {
+        if (!is_scalar($tag)) {
+            continue;
+        }
+        $tag = trim((string) $tag);
+        $tagKey = normalizeCatalogSearchText($tag);
+        if ($tagKey !== '' && !isset($availableTagsByKey[$tagKey])) {
+            $availableTagsByKey[$tagKey] = $tag;
+        }
+    }
+}
+$availableTags = array_values($availableTagsByKey);
+sort($availableTags, SORT_NATURAL | SORT_FLAG_CASE);
+$searchMatches = $tagMatches;
 
 if ($rawQuery !== '') {
     $searchTokens = preg_split('/\s+/', normalizeCatalogSearchText($rawQuery), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-    $searchMatches = array_values(array_filter($allProducts, static function (array $item) use ($searchTokens): bool {
+    $searchMatches = array_values(array_filter($tagMatches, static function (array $item) use ($searchTokens): bool {
         $haystack = normalizeCatalogSearchText(implode(' ', [
             (string) ($item['game_id'] ?? $item['id'] ?? ''),
             (string) ($item['name'] ?? ''),
@@ -117,6 +149,9 @@ $featuredProducts = array_slice($allProducts, 0, 6);
 
     <form method="GET" action="/products" class="filterForm" role="search">
       <div class="filterBox">
+        <?php if ($rawTag !== ''): ?>
+          <input type="hidden" name="tag" value="<?= $tagQuery ?>">
+        <?php endif; ?>
         <input
           type="search"
           name="q"
@@ -129,6 +164,34 @@ $featuredProducts = array_slice($allProducts, 0, 6);
         <button type="submit" class="filterSubmit">Tìm kiếm</button>
       </div>
     </form>
+    <nav class="catalogTagFilters" aria-label="Lọc sản phẩm theo tag" data-tag-filter>
+      <div class="catalogTagOptions" id="catalogTagOptions" data-tag-options>
+        <span class="catalogTagFiltersLabel">Tag:</span>
+        <a
+          class="productTag catalogTagChip<?= $normalizedTag === '' ? ' is-active' : '' ?>"
+          href="/products<?= $rawQuery === '' ? '' : '?q=' . rawurlencode($rawQuery) ?>"
+          data-tag-chip
+          <?= $normalizedTag === '' ? 'aria-current="true"' : '' ?>
+        >Tất cả</a>
+        <?php foreach ($availableTags as $tag): ?>
+          <?php $isActiveTag = normalizeCatalogSearchText($tag) === $normalizedTag; ?>
+          <a
+            class="productTag catalogTagChip<?= $isActiveTag ? ' is-active' : '' ?>"
+            href="/products?tag=<?= rawurlencode($tag) ?><?= $rawQuery === '' ? '' : '&amp;q=' . rawurlencode($rawQuery) ?>"
+            data-tag-chip
+            <?= $isActiveTag ? 'aria-current="true"' : '' ?>
+          ><?= htmlspecialchars($tag, ENT_QUOTES, 'UTF-8') ?></a>
+        <?php endforeach; ?>
+      </div>
+      <button
+        class="catalogTagToggle"
+        type="button"
+        data-tag-toggle
+        aria-controls="catalogTagOptions"
+        aria-expanded="false"
+        hidden
+      >Mở rộng tag</button>
+    </nav>
 
     <div class="emptyRow" data-catalog-empty <?= $catalogCount === 0 ? '' : 'hidden' ?>>
       Không tìm thấy sản phẩm nào.
@@ -169,7 +232,13 @@ $featuredProducts = array_slice($allProducts, 0, 6);
             : number_format((float) $rating, 1, ',', '.') . ' / 5 (' . (int) $item['review_count'] . ')';
         $imgSrc = resolveProductImage((string) ($item['image'] ?? ''), (string) ($item['id'] ?? ''));
         ?>
-        <article class="catalogRow" data-catalog-item data-search="<?= $searchText ?>" <?= isset($searchMatchedIds[$rawId]) ? '' : 'hidden' ?>>
+        <article
+          class="catalogRow"
+          data-catalog-item
+          data-search="<?= $searchText ?>"
+          data-tag-match="<?= isset($tagMatchedIds[$rawId]) ? '1' : '0' ?>"
+          <?= isset($searchMatchedIds[$rawId]) ? '' : 'hidden' ?>
+        >
           <a href="/product?id=<?= $id ?>" class="catalogThumbLink" aria-label="<?= $name ?>">
             <div class="catalogThumb">
               <?php if ($imgSrc !== ''): ?>
@@ -189,7 +258,11 @@ $featuredProducts = array_slice($allProducts, 0, 6);
             <?php if ($tags !== []): ?>
               <div class="catalogTags" aria-label="Thẻ sản phẩm">
                 <?php foreach ($tags as $tag): ?>
-                  <span class="productTag"><?= htmlspecialchars((string) $tag, ENT_QUOTES, 'UTF-8') ?></span>
+                  <a
+                    class="productTag"
+                    href="/products?tag=<?= rawurlencode((string) $tag) ?>"
+                    aria-label="Tìm game theo tag <?= htmlspecialchars((string) $tag, ENT_QUOTES, 'UTF-8') ?>"
+                  ><?= htmlspecialchars((string) $tag, ENT_QUOTES, 'UTF-8') ?></a>
                 <?php endforeach; ?>
               </div>
             <?php endif; ?>

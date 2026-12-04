@@ -69,7 +69,11 @@ $product = is_array($product ?? null) ? $product : findStoreProductById($allProd
         <?php if ($tags !== []): ?>
           <div class="catalogTags" aria-label="Thẻ sản phẩm">
             <?php foreach ($tags as $tag): ?>
-              <span class="productTag"><?= htmlspecialchars((string) $tag, ENT_QUOTES, 'UTF-8') ?></span>
+              <a
+                class="productTag"
+                href="/products?tag=<?= rawurlencode((string) $tag) ?>"
+                aria-label="Tìm game theo tag <?= htmlspecialchars((string) $tag, ENT_QUOTES, 'UTF-8') ?>"
+              ><?= htmlspecialchars((string) $tag, ENT_QUOTES, 'UTF-8') ?></a>
             <?php endforeach; ?>
           </div>
         <?php endif; ?>
