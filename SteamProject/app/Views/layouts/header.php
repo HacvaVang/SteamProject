@@ -78,8 +78,8 @@ $isActive = static function (string $route) use ($currRoute): bool {
       </li> -->
 
       <?php
-        $loggedInUser = $currentUser ?? ($_SESSION['user'] ?? null);
-        $isLoggedIn = !empty($loggedInUser) || !empty($_SESSION['force_user']);
+        $loggedInUser = $loggedInUser ?? currentAuthenticatedUser();
+        $isLoggedIn = !empty($loggedInUser);
         $userLabel = $isLoggedIn
           ? htmlspecialchars((string) (is_array($loggedInUser) ? ($loggedInUser['name'] ?? $loggedInUser['username'] ?? 'User') : ($loggedInUser ?: 'User')), ENT_QUOTES, 'UTF-8')
           : 'Đăng nhập';

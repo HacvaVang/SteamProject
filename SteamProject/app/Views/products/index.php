@@ -7,7 +7,7 @@ $scripts = [
     '/public/assets/js/catalog-search.js',
 ];
 
-$isLoggedIn = !empty($currentUser ?? ($_SESSION['user'] ?? null));
+$isLoggedIn = currentAuthenticatedUser() !== null;
 $rawQuery = trim((string) ($_GET['q'] ?? ''));
 $searchQuery = htmlspecialchars($rawQuery, ENT_QUOTES, 'UTF-8');
 

@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/../../database/db_connect.php';
+require_once __DIR__ . '/../../database/game_store_database/database/db_connect.php';
 require_once __DIR__ . '/imgrel.php';
 
 function ensureStoreCommerceTables(): void
@@ -12,60 +12,62 @@ function ensureStoreCommerceTables(): void
     $database = getAppDatabaseConnection();
     $database->exec(<<<'SQL'
         CREATE TABLE IF NOT EXISTS store_orders (
-            order_id INTEGER PRIMARY KEY AUTOINCREMENT,
-            session_key TEXT NOT NULL,
-            customer_name TEXT NOT NULL DEFAULT 'Guest',
-            status TEXT NOT NULL DEFAULT 'pending'
-                CHECK (status IN ('pending', 'processing', 'completed', 'cancelled')),
-            total_price REAL NOT NULL DEFAULT 0 CHECK (total_price >= 0),
-            created_at TEXT NOT NULL DEFAULT (datetime('now')),
-            updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-        );
-
+            order_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            session_key VARCHAR(128) NOT NULL,
+            customer_name VARCHAR(120) NOT NULL DEFAULT 'Guest',
+            status ENUM('pending', 'processing', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
+            total_price BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (order_id),
+            KEY idx_store_orders_status_created (status, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        SQL);
+    $database->exec(<<<'SQL'
         CREATE TABLE IF NOT EXISTS store_carts (
-            cart_id INTEGER PRIMARY KEY AUTOINCREMENT,
-            session_key TEXT NOT NULL,
-            customer_name TEXT NOT NULL DEFAULT 'Guest',
-            status TEXT NOT NULL DEFAULT 'active'
-                CHECK (status IN ('active', 'abandoned', 'converted')),
-            converted_order_id INTEGER,
-            created_at TEXT NOT NULL DEFAULT (datetime('now')),
-            updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-            FOREIGN KEY (converted_order_id) REFERENCES store_orders(order_id)
-                ON DELETE SET NULL
-        );
-
+            cart_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            session_key VARCHAR(128) NOT NULL,
+            customer_name VARCHAR(120) NOT NULL DEFAULT 'Guest',
+            status ENUM('active', 'abandoned', 'converted') NOT NULL DEFAULT 'active',
+            converted_order_id BIGINT UNSIGNED NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (cart_id),
+            KEY idx_store_carts_session_status (session_key, status, cart_id),
+            KEY idx_store_carts_status_updated (status, updated_at),
+            KEY idx_store_carts_converted_order (converted_order_id),
+            CONSTRAINT fk_store_carts_order FOREIGN KEY (converted_order_id)
+                REFERENCES store_orders(order_id) ON UPDATE CASCADE ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        SQL);
+    $database->exec(<<<'SQL'
         CREATE TABLE IF NOT EXISTS store_cart_items (
-            cart_id INTEGER NOT NULL,
-            game_id INTEGER NOT NULL,
-            quantity INTEGER NOT NULL CHECK (quantity > 0),
+            cart_id BIGINT UNSIGNED NOT NULL,
+            game_id BIGINT UNSIGNED NOT NULL,
+            quantity SMALLINT UNSIGNED NOT NULL,
             PRIMARY KEY (cart_id, game_id),
-            FOREIGN KEY (cart_id) REFERENCES store_carts(cart_id)
-                ON DELETE CASCADE,
-            FOREIGN KEY (game_id) REFERENCES games(game_id)
-                ON DELETE CASCADE
-        );
-
+            CONSTRAINT chk_store_cart_items_quantity CHECK (quantity > 0),
+            CONSTRAINT fk_store_cart_items_cart FOREIGN KEY (cart_id)
+                REFERENCES store_carts(cart_id) ON UPDATE CASCADE ON DELETE CASCADE,
+            CONSTRAINT fk_store_cart_items_game FOREIGN KEY (game_id)
+                REFERENCES games(game_id) ON UPDATE CASCADE ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        SQL);
+    $database->exec(<<<'SQL'
         CREATE TABLE IF NOT EXISTS store_order_items (
-            order_item_id INTEGER PRIMARY KEY AUTOINCREMENT,
-            order_id INTEGER NOT NULL,
-            game_id INTEGER NOT NULL,
-            game_name TEXT NOT NULL,
-            unit_price REAL NOT NULL CHECK (unit_price >= 0),
-            quantity INTEGER NOT NULL CHECK (quantity > 0),
-            line_total REAL NOT NULL CHECK (line_total >= 0),
-            FOREIGN KEY (order_id) REFERENCES store_orders(order_id)
-                ON DELETE CASCADE
-        );
-
-        CREATE INDEX IF NOT EXISTS idx_store_carts_session_status
-            ON store_carts(session_key, status, cart_id);
-        CREATE INDEX IF NOT EXISTS idx_store_carts_status_updated
-            ON store_carts(status, updated_at);
-        CREATE INDEX IF NOT EXISTS idx_store_orders_status_created
-            ON store_orders(status, created_at);
-        CREATE INDEX IF NOT EXISTS idx_store_order_items_order
-            ON store_order_items(order_id);
+            order_item_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            order_id BIGINT UNSIGNED NOT NULL,
+            game_id BIGINT UNSIGNED NOT NULL,
+            game_name VARCHAR(180) NOT NULL,
+            unit_price BIGINT UNSIGNED NOT NULL,
+            quantity SMALLINT UNSIGNED NOT NULL,
+            line_total BIGINT UNSIGNED NOT NULL,
+            PRIMARY KEY (order_item_id),
+            KEY idx_store_order_items_order (order_id),
+            CONSTRAINT chk_store_order_items_quantity CHECK (quantity > 0),
+            CONSTRAINT fk_store_order_items_order FOREIGN KEY (order_id)
+                REFERENCES store_orders(order_id) ON UPDATE CASCADE ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         SQL);
     $initialized = true;
 }
@@ -183,7 +185,7 @@ function syncStoreCart(string $sessionKey, string $customerName, array $items): 
             if ($cart['status'] === 'abandoned' && $normalizedItems !== []) {
                 $database->prepare(
                     "UPDATE store_carts SET status = 'active', customer_name = :customer_name,
-                     updated_at = datetime('now') WHERE cart_id = :cart_id"
+                     updated_at = CURRENT_TIMESTAMP WHERE cart_id = :cart_id"
                 )->execute([
                     ':customer_name' => $customerName,
                     ':cart_id' => $cart['cart_id'],
@@ -191,14 +193,14 @@ function syncStoreCart(string $sessionKey, string $customerName, array $items): 
             } elseif ($cart['status'] === 'active' && $normalizedItems === []) {
                 $database->prepare(
                     "UPDATE store_carts SET status = 'abandoned', customer_name = :customer_name,
-                     updated_at = datetime('now') WHERE cart_id = :cart_id"
+                     updated_at = CURRENT_TIMESTAMP WHERE cart_id = :cart_id"
                 )->execute([
                     ':customer_name' => $customerName,
                     ':cart_id' => $cart['cart_id'],
                 ]);
             } else {
                 $database->prepare(
-                    "UPDATE store_carts SET customer_name = :customer_name, updated_at = datetime('now')
+                    "UPDATE store_carts SET customer_name = :customer_name, updated_at = CURRENT_TIMESTAMP
                      WHERE cart_id = :cart_id"
                 )->execute([
                     ':customer_name' => $customerName,
@@ -310,7 +312,7 @@ function createStoreOrderFromCart(string $sessionKey, string $customerName): int
 
         $database->prepare(
             "UPDATE store_carts SET status = 'converted', converted_order_id = :order_id,
-             updated_at = datetime('now') WHERE cart_id = :cart_id"
+             updated_at = CURRENT_TIMESTAMP WHERE cart_id = :cart_id"
         )->execute([
             ':order_id' => $orderId,
             ':cart_id' => $cartId,
@@ -337,14 +339,16 @@ function getAdminStoreCarts(string $search = '', string $status = ''): array
         $parameters[':status'] = $status;
     }
     if ($search !== '') {
-        $conditions[] = "(CAST(c.cart_id AS TEXT) LIKE :search
-            OR c.customer_name LIKE :search
-            OR c.session_key LIKE :search
+        $conditions[] = "(CAST(c.cart_id AS CHAR) LIKE :search_id
+            OR c.customer_name LIKE :search_customer
+            OR c.session_key LIKE :search_session
             OR EXISTS (
                 SELECT 1 FROM store_cart_items si JOIN games sg ON sg.game_id = si.game_id
-                WHERE si.cart_id = c.cart_id AND sg.name LIKE :search
+                WHERE si.cart_id = c.cart_id AND sg.name LIKE :search_game
             ))";
-        $parameters[':search'] = '%' . $search . '%';
+        foreach ([':search_id', ':search_customer', ':search_session', ':search_game'] as $key) {
+            $parameters[$key] = '%' . $search . '%';
+        }
     }
 
     $where = $conditions === [] ? '' : 'WHERE ' . implode(' AND ', $conditions);
@@ -356,7 +360,8 @@ function getAdminStoreCarts(string $search = '', string $status = ''): array
          LEFT JOIN store_cart_items i ON i.cart_id = c.cart_id
          LEFT JOIN games g ON g.game_id = i.game_id
          $where
-         GROUP BY c.cart_id
+         GROUP BY c.cart_id, c.session_key, c.customer_name, c.status, c.converted_order_id,
+                  c.created_at, c.updated_at
          ORDER BY c.updated_at DESC, c.cart_id DESC"
     );
     $statement->execute($parameters);
@@ -396,14 +401,16 @@ function getAdminStoreOrders(string $search = '', string $status = ''): array
         $parameters[':status'] = $status;
     }
     if ($search !== '') {
-        $conditions[] = "(CAST(o.order_id AS TEXT) LIKE :search
-            OR o.customer_name LIKE :search
-            OR o.session_key LIKE :search
+        $conditions[] = "(CAST(o.order_id AS CHAR) LIKE :search_id
+            OR o.customer_name LIKE :search_customer
+            OR o.session_key LIKE :search_session
             OR EXISTS (
                 SELECT 1 FROM store_order_items si
-                WHERE si.order_id = o.order_id AND si.game_name LIKE :search
+                WHERE si.order_id = o.order_id AND si.game_name LIKE :search_game
             ))";
-        $parameters[':search'] = '%' . $search . '%';
+        foreach ([':search_id', ':search_customer', ':search_session', ':search_game'] as $key) {
+            $parameters[$key] = '%' . $search . '%';
+        }
     }
 
     $where = $conditions === [] ? '' : 'WHERE ' . implode(' AND ', $conditions);
@@ -413,7 +420,8 @@ function getAdminStoreOrders(string $search = '', string $status = ''): array
          FROM store_orders o
          LEFT JOIN store_order_items i ON i.order_id = o.order_id
          $where
-         GROUP BY o.order_id
+         GROUP BY o.order_id, o.session_key, o.customer_name, o.status, o.total_price,
+                  o.created_at, o.updated_at
          ORDER BY o.created_at DESC, o.order_id DESC"
     );
     $statement->execute($parameters);
@@ -449,10 +457,24 @@ function updateAdminStoreCartStatus(int $cartId, string $status): bool
 
     ensureStoreCommerceTables();
     $statement = getAppDatabaseConnection()->prepare(
-        "UPDATE store_carts SET status = :status, updated_at = datetime('now')
+        "UPDATE store_carts SET status = :status, updated_at = CURRENT_TIMESTAMP
          WHERE cart_id = :cart_id AND status != 'converted'"
     );
     $statement->execute([':status' => $status, ':cart_id' => $cartId]);
+    return $statement->rowCount() > 0;
+}
+
+function deleteAdminStoreCart(int $cartId): bool
+{
+    if ($cartId < 1) {
+        throw new InvalidArgumentException('Mã giỏ hàng không hợp lệ.');
+    }
+
+    ensureStoreCommerceTables();
+    $statement = getAppDatabaseConnection()->prepare(
+        'DELETE FROM store_carts WHERE cart_id = :cart_id'
+    );
+    $statement->execute([':cart_id' => $cartId]);
     return $statement->rowCount() > 0;
 }
 
@@ -464,9 +486,23 @@ function updateAdminStoreOrderStatus(int $orderId, string $status): bool
 
     ensureStoreCommerceTables();
     $statement = getAppDatabaseConnection()->prepare(
-        "UPDATE store_orders SET status = :status, updated_at = datetime('now')
+        "UPDATE store_orders SET status = :status, updated_at = CURRENT_TIMESTAMP
          WHERE order_id = :order_id"
     );
     $statement->execute([':status' => $status, ':order_id' => $orderId]);
+    return $statement->rowCount() > 0;
+}
+
+function deleteAdminStoreOrder(int $orderId): bool
+{
+    if ($orderId < 1) {
+        throw new InvalidArgumentException('Mã đơn hàng không hợp lệ.');
+    }
+
+    ensureStoreCommerceTables();
+    $statement = getAppDatabaseConnection()->prepare(
+        'DELETE FROM store_orders WHERE order_id = :order_id'
+    );
+    $statement->execute([':order_id' => $orderId]);
     return $statement->rowCount() > 0;
 }

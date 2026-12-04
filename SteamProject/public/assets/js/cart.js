@@ -2,6 +2,7 @@
   'use strict';
 
   const storageKey = 'steam_project_cart';
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
   function formatVnd(amount) {
     const value = Number(amount) || 0;
@@ -73,7 +74,10 @@
     const requestJson = async (url, payload) => {
       const response = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken,
+        },
         body: JSON.stringify(payload),
         credentials: 'same-origin',
       });

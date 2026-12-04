@@ -1,9 +1,22 @@
 "use strict";
 
-/* Sample data for the frontend-only submission.
-   Later replace with data from the News and Post models (MySQL). */
-var GAME = { name: "Critical Strike", price: "$14.99", inGame: "22,039", chat: "45,246",
-  desc: "Critical Strike is a co-op movement rhythm fighter. Pick a class, move to the beat and duel waves of enemies and bosses with your squad, with every dash, strike and dodge locked to the rhythm." };
+/* Per-product community hub.
+   PHP (app/Helpers/news_hub.php) injects window.HUB = { game, games, news, articles, reviews, posts, ... }.
+   Everything shown on this page is read from the MariaDB game_store database:
+     - game      the product being viewed (from ?game=<id>), or null to show the product chooser
+     - games     every product, used by the chooser and the product switcher
+     - news      store announcements for this product (news + game_news tables)
+     - articles  published editorial articles + approved comments (product_news tables)
+     - reviews   member reviews for this product (reviews table)
+     - posts     discussions, screenshots, artwork, videos and guides with their comments
+                 (community_posts + community_post_comments tables)
+     - csrf / viewer / error  session CSRF token, signed-in user name, and a database error message
+   New posts, reviews and comments are saved through /news/post and /news/post-comment. */
+var HUB = window.HUB || {};
+var GAME = HUB.game || null;
+var ALL_GAMES = HUB.games || [];
+var TODAY = HUB.today || new Date().toISOString().slice(0, 10);
+var ITEMS = [];
 var TABS = [
   { k: "All", l: "All" }, { k: "Discussion", l: "Discussions" }, { k: "Screenshot", l: "Screenshots" }, { k: "Artwork", l: "Artwork" },
   { k: "Video", l: "Videos" }, { k: "News", l: "News" }, { k: "Guide", l: "Guides" }, { k: "Review", l: "Reviews" }
@@ -18,150 +31,155 @@ function item(id, kind, title, date, author, replies, lastBy, lastDate, hue, bod
 
 function sec(h, p, ul) { return { h: h, p: p, ul: ul || [] }; }
 
-var ITEMS = [
-  item(1, "News", "Season 3: The Neon Siege is live", "2026-11-18", "Critical Strike Team", 12, "pixel_pete", "2026-11-20", 200,
-    ["Season 3 adds ten new songs, a new boss gauntlet and a ranked co-op ladder.", "Every wave now scales to your squad's combined combo, so teamwork matters more than ever.", "The season runs until the end of February."]),
-  item(2, "News", "New class: the Sentinel joins the roster", "2026-11-12", "Critical Strike Team", 5, "gabe_fan", "2026-11-15", 260,
-    ["The Sentinel is a shield-and-pulse support class built to protect teammates between beats.", "Perfect parries on the beat reflect projectiles and refill the squad's rhythm meter."]),
-  item(3, "News", "Community charts highlights", "2026-11-05", "Community Team", 3, "modder99", "2026-11-09", 140,
-    ["The best player-made charts and song packs from the past month.", "Thank you to every producer who shared their work with the community."]),
-  item(4, "News", "Scheduled maintenance on Tuesday", "2026-10-29", "Support Team", 0, "Support Team", "2026-10-29", 30,
-    ["Servers will be offline for a short time while we deploy the new matchmaking system.", "Maintenance should take about 30 minutes. Your progress and ranks are not affected."], { pinned: true }),
-  item(5, "News", "Improved audio sync for wireless headphones", "2026-10-21", "Critical Strike Team", 7, "saigon_gamer", "2026-10-25", 320,
-    ["A new latency calibration step helps wireless headphones stay on the beat.", "Run the calibration from Settings, then Audio, after installing the update."]),
-  item(6, "News", "Patch 1.4 notes: boss rebalance", "2026-10-07", "Critical Strike Team", 4, "safe_user", "2026-10-10", 0,
-    ["Boss health and phase timings were retuned for squads of one to four players.", "The Bass Titan's second phase now telegraphs its attacks one beat earlier."]),
-  item(7, "News", "Gamepad support expanded", "2026-09-30", "Critical Strike Team", 1, "padmaster", "2026-10-01", 230,
-    ["More controllers are now recognized out of the box.", "Open Settings, then Controller, to remap dash, strike and parry."]),
-  item(9, "Discussion", "Best class pairing for co-op waves 30 and up?", "2026-11-20", "pixel_pete", 18, "gabe_fan", "2026-11-21", 210,
-    ["Curious what everyone is running at the high waves.", "My squad is trying Sentinel plus Blademaster and it feels very stable. Thoughts?"]),
-  item(10, "Discussion", "Looking for co-op partners (SEA servers)", "2026-11-19", "saigon_gamer", 9, "modder99", "2026-11-20", 150,
-    ["Looking for chill players to run boss rush in the evenings.", "I am on the Southeast Asia servers, voice chat optional."]),
-  item(11, "Discussion", "Audio desync after the latest update", "2026-11-17", "safe_user", 6, "Support Team", "2026-11-18", 10,
-    ["Since the last patch the hit sounds drift behind the beat on my wired headset.", "I already ran the calibration. Any other fixes?"]),
-  item(12, "Artwork", "Blademaster under neon rain", "2026-11-20", "indie_lover", 14, "pixel_pete", "2026-11-21", 280,
-    ["Digital painting of the Blademaster mid-dash, made in about eight hours."]),
-  item(13, "Artwork", "Pixel art Medic class", "2026-11-18", "padmaster", 6, "gabe_fan", "2026-11-19", 190,
-    ["A 64x64 pixel art version of the Medic idle animation."]),
-  item(14, "Artwork", "Concept sketch: Bass Titan boss", "2026-11-14", "modder99", 3, "indie_lover", "2026-11-15", 40,
-    ["Early concept sketch for a boss built around a giant speaker stack."]),
-  item(15, "Artwork", "Gunslinger poster", "2026-11-10", "gabe_fan", 11, "pixel_pete", "2026-11-12", 330,
-    ["Poster-style portrait of the Gunslinger with a halftone background."]),
-  item(16, "Guide", "Movement guide: dashes, slides and cancels", "2026-11-16", "pixel_pete", 22, "safe_user", "2026-11-20", 120,
-    ["Everything you need to move cleanly and keep your combo alive.", "Good movement is mostly timing: dash on the beat, slide on the off-beat and cancel into attacks."],
-    { rating: 4.7, cat: "Movement", sections: [
-      sec("Dash basics", ["Dash on the beat to gain a speed bonus and a short invulnerability window."], ["Tap early for a soft dash", "Tap exactly on the beat for a perfect dash"]),
-      sec("Slide cancels", ["Cancel a slide into an attack to keep your combo alive and reset the dash cooldown."], ["Slide, then strike on the next beat", "Use slides to pass under boss sweeps"]),
-      sec("Common mistakes", ["Dashing off the beat breaks your multiplier and leaves you exposed."])] }),
-  item(17, "Guide", "Complete achievement guide", "2026-11-08", "gabe_fan", 15, "modder99", "2026-11-13", 60,
-    ["A checklist of every achievement with tips for the hard ones.", "Start with the story achievements, then move on to combos and bosses."],
-    { rating: 4.4, cat: "Achievements", sections: [
-      sec("Combo achievements", ["Reach a 200 combo on any song, then a 500 combo on a hard song."], ["Perfect Streak", "Unbroken", "Metronome"]),
-      sec("Boss achievements", ["Defeat every boss without taking damage during its final phase."]),
-      sec("Co-op achievements", ["Finish a full wave set with four different classes in one squad."])] }),
-  item(18, "Guide", "Audio latency, keybinds and config files", "2026-11-01", "padmaster", 8, "saigon_gamer", "2026-11-05", 250,
-    ["How to set up your audio offset and controls so the game feels perfectly on beat.", "Most timing problems come from latency, not from your hands."],
-    { rating: 4.1, cat: "Modding or Config", sections: [
-      sec("Audio latency calibration", ["Run the calibration tool and apply the suggested offset in milliseconds."]),
-      sec("Keybinds", ["Put dash and strike on keys that sit under your strongest fingers."], ["Avoid keys that share a keyboard ghosting group", "Bind parry to a thumb button on gamepads"]),
-      sec("Config file", ["Advanced users can edit the config file to change the judgement window display."])] }),
-  item(19, "Review", "Best rhythm fighter I have played in years", "2026-11-19", "pixel_pete", 7, "gabe_fan", "2026-11-20", 205,
-    ["Landing a perfect dash into a combo feels incredible. The movement is tight, the songs are excellent and co-op boss fights are pure adrenaline.", "After 140 hours I am still finding new ways to chain moves on the beat. Easily worth the full price."],
-    { recommended: true, hours: 142.5, helpful: 48, funny: 6, products: 187, reviews: 23 }),
-  item(20, "Review", "Great ideas, but solo mode drags", "2026-11-15", "modder99", 4, "saigon_gamer", "2026-11-17", 35,
-    ["Co-op is fantastic, but solo waves feel repetitive after a while.", "Still recommended, especially if you like making custom charts. The producer tools are great."],
-    { recommended: true, hours: 63.2, helpful: 19, funny: 2, products: 92, reviews: 11 }),
-  item(21, "Review", "Too many desyncs since the last patch", "2026-11-12", "safe_user", 9, "Support Team", "2026-11-14", 5,
-    ["I wanted to like this, but hit sounds drift off the beat every few minutes after the latest update.", "I will change this review once the audio sync is fixed."],
-    { recommended: false, hours: 8.4, helpful: 31, funny: 1, products: 41, reviews: 3 }),
-  item(22, "Discussion", "Season 3 feedback thread", "2026-11-20", "Steve", 163, "Steve", "2026-11-20", 205,
-    ["Official thread for feedback on Season 3: the new songs, bosses and ranked ladder.", "Please keep bug reports in the dedicated tracking thread."], { pinned: true, sub: "General Discussions", ago: "20 Nov @ 1:14am" }),
-  item(23, "Discussion", "Support resources and bug tracking", "2026-11-18", "Rayman1103", 0, "Rayman1103", "2026-11-18", 120,
-    ["Use this thread to find support links and report bugs."], { pinned: true, locked: true, sub: "General Discussions", ago: "2 Jan, 2026 @ 12:35am" }),
-  item(24, "Discussion", "Is the Gunslinger too strong in Boss Rush?", "2026-11-21", "Purple Francis", 8, "pixel_pete", "2026-11-21", 300,
-    ["Ranged damage seems to trivialize the Bass Titan. Is this intended?"], { sub: "General Discussions", ago: "8 minutes ago" }),
-  item(25, "Discussion", "How do I import custom charts?", "2026-11-21", "unkindled1", 17, "gabe_fan", "2026-11-21", 20,
-    ["I exported a chart from the editor but it does not show up in the song list."], { sub: "Charts and Modding Help", ago: "9 minutes ago" }),
-  item(26, "Discussion", "Anyone up for ranked duels tonight?", "2026-11-21", "Isaaa", 2, "modder99", "2026-11-21", 170,
-    ["Looking for a duel partner, any skill level."], { sub: "Community Servers/Groups", ago: "5 hours ago" }),
-  item(27, "Discussion", "Trading 3 rare skins for tokens", "2026-11-20", "mazilla3", 5, "safe_user", "2026-11-21", 90,
-    ["Offering three rare class skins. Send offers in the comments."], { sub: "Trading", ago: "2 hours ago" }),
-  item(28, "Screenshot", "Perfect combo on Neon Pulse", "2026-11-20", "21notorious", 230, "pixel_pete", "2026-11-21", 35,
-    ["A 612 combo, no misses."], { likes: 472 }),
-  item(29, "Screenshot", "Boss phase three at 180 BPM", "2026-11-19", "MoeDe", 189, "gabe_fan", "2026-11-20", 215,
-    ["The Bass Titan's last phase is brutal."], { likes: 294 }),
-  item(30, "Screenshot", "Four-player squad on wave 40", "2026-11-18", "DimacAkiyama", 97, "modder99", "2026-11-19", 5,
-    ["Blademaster, Gunslinger, Sentinel and Medic all alive."], { likes: 218 }),
-  item(31, "Screenshot", "Duel arena at sunset", "2026-11-15", "indie_lover", 44, "padmaster", "2026-11-17", 25,
-    ["Golden hour in the ranked duel arena."], { likes: 131 }),
-  item(32, "Screenshot", "Victory screen, all S ranks", "2026-11-11", "padmaster", 21, "safe_user", "2026-11-13", 275,
-    ["Squad clear with an S rank for everyone."], { likes: 87 }),
-  item(33, "Video", "Neon Pulse perfect run, Blademaster solo", "2026-11-19", "PS_FatCat", 41, "pixel_pete", "2026-11-20", 160,
-    ["A full perfect run of Neon Pulse with commentary on every dash."], { likes: 640 }),
-  item(34, "Video", "Co-op boss rush highlights, week 46", "2026-11-14", "Andrei", 12, "gabe_fan", "2026-11-16", 340,
-    ["Best moments from this week's co-op boss rush runs."], { likes: 205 }),
-  item(35, "Video", "Patch 1.4 changes explained", "2026-11-09", "saigon_gamer", 18, "modder99", "2026-11-12", 100,
-    ["Everything that changed in the last patch in five minutes."], { likes: 156 }),
-  item(36, "Guide", "Co-op strategy for four-player squads", "2026-11-07", "modder99", 12, "gabe_fan", "2026-11-10", 130,
-    ["Split roles before the wave starts and keep voice chat open.", "Call out boss telegraphs one beat early so everyone dodges together."], { rating: 4.5, cat: "Co-op" }),
-  item(37, "Guide", "Class tier overview and playstyles", "2026-11-03", "indie_lover", 6, "pixel_pete", "2026-11-05", 300,
-    ["A short look at the strengths of the Blademaster, Gunslinger, Sentinel and Medic.", "Pick the class that matches how you like to move, not just the one with the best damage."], { rating: 4.0, cat: "Classes" }),
-  item(38, "Guide", "Secret rooms and hidden songs", "2026-10-28", "safe_user", 9, "saigon_gamer", "2026-10-30", 75,
-    ["Every hidden room and unlockable song, with the steps to reach them.", "Check the map edges after finishing the main story."], { rating: 4.8, cat: "Secrets" }),
-  item(39, "Guide", "Solo survival tips", "2026-10-25", "gabe_fan", 10, "padmaster", "2026-10-27", 190,
-    ["How to survive waves alone without a healer.", "Use slides to avoid damage and save your parry for elite enemies."], { rating: 4.2, cat: "Solo" }),
-  item(40, "Guide", "Enemy types and how to counter them", "2026-10-22", "modder99", 14, "pixel_pete", "2026-10-24", 15,
-    ["A quick reference to every enemy type and its attack pattern.", "Most enemies attack on strong beats, so watch the rhythm to read them."], { rating: 4.6, cat: "Enemy" }),
-  item(41, "Guide", "Boss fight breakdowns", "2026-10-18", "pixel_pete", 19, "safe_user", "2026-10-21", 335,
-    ["Phase-by-phase strategies for every boss in the game.", "Learn each boss's telegraph before trying for a perfect run."], { rating: 4.9, cat: "Bosses" }),
-  item(42, "Guide", "Gameplay basics for new players", "2026-10-15", "indie_lover", 24, "gabe_fan", "2026-10-19", 175,
-    ["The basic loop: move, strike, parry and keep your combo alive.", "Start on the easy songs to learn how the judgement windows feel."], { rating: 4.3, cat: "Gameplay" }),
-  item(43, "Guide", "Combo and multiplier mechanics", "2026-10-12", "padmaster", 11, "modder99", "2026-10-14", 55,
-    ["How combos, multipliers and critical windows are calculated.", "A perfect hit on a strong beat counts double toward the multiplier."], { rating: 4.4, cat: "Mechanic" }),
-  item(44, "Guide", "Arena maps and hazards", "2026-10-09", "saigon_gamer", 5, "pixel_pete", "2026-10-11", 105,
-    ["A tour of the arenas with the hazards to watch for.", "Some hazards pulse with the beat and can be used against enemies."], { rating: 3.9, cat: "Map" }),
-  item(45, "Guide", "Song list and difficulty ratings", "2026-10-05", "gabe_fan", 16, "indie_lover", "2026-10-08", 245,
-    ["All songs sorted by BPM and difficulty.", "Great for picking your next practice track."], { rating: 4.6, cat: "Songs" }),
-  item(46, "Guide", "Producer guide: making your first chart", "2026-10-01", "modder99", 13, "padmaster", "2026-10-04", 85,
-    ["How to use the chart editor to place notes on beat.", "Start with a simple song and add enemy patterns once the rhythm feels right."], { rating: 4.7, cat: "Producer" }),
-  item(47, "Guide", "The story so far: lore explained", "2026-09-28", "safe_user", 7, "gabe_fan", "2026-09-30", 310,
-    ["A summary of the world and the story behind the beat-powered war.", "Contains spoilers for the main campaign."], { rating: 4.1, cat: "Story or Lore" }),
-  item(48, "Guide", "Game modes: wave survival, boss rush and duel", "2026-09-24", "indie_lover", 9, "modder99", "2026-09-26", 145,
-    ["What each game mode offers and which one to start with.", "Wave survival is best for learning, boss rush for practice and duel for competition."], { rating: 4.2, cat: "Gamemode" }),
-  item(49, "Guide", "How to master the relentless combos of the Dancer", "2026-11-21", "pixel_pete", 14, "gabe_fan", "2026-11-21", 320,
-    ["One of the strongest classes in the game in the hands of a master, yet unbelievably fragile if played wrong.",
-     "The Dancer embodies the philosophy Critical Strike strives towards: a relentless and unyielding barrage of attacks that scales off the BPM and intensity of the song, and the player's accuracy, to chain multiple fast-moving, precise movement skills."],
-    { rating: 4.8, cat: "Classes" }),
-  item(50, "Guide", "Co-op: the importance of staying together", "2026-11-20", "modder99", 9, "safe_user", "2026-11-21", 140,
-    ["A lot of special enemies in the game punish you for being singled out.",
-     "Even if you play an assassin, it is important to keep some line of sight with your teammates so you are not caught out and killed. On higher difficulties, one mistake could spell disaster for the whole team."],
-    { rating: 4.5, cat: "Co-op" }),
-  item(51, "Guide", "Advanced movement tech", "2026-11-20", "gabe_fan", 11, "pixel_pete", "2026-11-21", 190,
-    ["The game allows bunny hopping and air strafing, similar to other Source engine games."],
-    { rating: 4.6, cat: "Movement" }),
-  item(52, "Guide", "Secret track in Dark Carnival", "2026-11-19", "safe_user", 17, "modder99", "2026-11-21", 285,
-    ["A hidden song called MopeMope is tucked away in the map Dark Carnival."],
-    { rating: 4.9, cats: ["Gameplay", "Mechanic", "Map", "Secrets"], sections: [
-      sec("Finding the jukebox", ["If you are savvy enough, you can find a jukebox in the backstage area of Dark Carnival, hidden away in one of the randomized rooms."]),
-      sec("The music disc", ["Find the music disc that spawns somewhere on the main stage and insert it into the jukebox to play the hidden song."]),
-      sec("The song: MopeMope", ["MopeMope has a unique rhythm of slow lulls and high intensity. It suits an erratic, almost insane playstyle that swings from extreme brutality to extreme pacifism."])] })
-];
+/* ---------- Per-product content (all of it comes from window.HUB) ---------- */
+function addDays(dateStr, n) {
+  var d = new Date(dateStr + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function agoText(days) { return days <= 0 ? "today" : (days === 1 ? "yesterday" : days + " days ago"); }
+function daysSince(dateStr) {
+  var t = Date.parse(dateStr + "T00:00:00Z"), n = Date.parse(TODAY + "T00:00:00Z");
+  return isNaN(t) || isNaN(n) ? 0 : Math.round((n - t) / 86400000);
+}
 
-var EXTRA = {
-  9: { sub: "General Discussions", ago: "7 minutes ago" }, 10: { sub: "Community Servers/Groups", ago: "46 minutes ago" },
-  11: { sub: "Beta Feedback", ago: "2 hours ago" }
-};
-ITEMS.forEach(function (i) {
-  i.likes = i.likes || i.replies * 37 + 20;
-  Object.assign(i, EXTRA[i.id] || {});
-});
+/* The fixed set of guide categories (the same 17 Steam shows under "Popular Categories"). */
+var GUIDE_CATS = ["Co-op", "Multiplayer", "Gameplay Basics", "Modding Or Configuration", "Secrets", "Walkthroughs",
+  "Game Modes", "Achievements", "Characters", "Weapons", "Workshop", "Maps Or Levels", "Story Or Lore", "Classes",
+  "Loot", "Crafting", "Trading"];
+
+function reviewScoreText(score) { return "Rated " + score + " / 5"; }
+
+/* Post text is plain text: blank lines separate paragraphs, a line starting with "## " starts a
+   section, and lines starting with "- " are bullet points. */
+function parseBody(text) {
+  var lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
+  var secs = [], cur = { h: "Introduction", p: [], ul: [] }, para = [];
+  function flush() { if (para.length) { cur.p.push(para.join(" ")); para = []; } }
+  lines.forEach(function (ln) {
+    var t = ln.trim();
+    if (/^##\s+/.test(t)) { flush(); secs.push(cur); cur = { h: t.replace(/^##\s+/, ""), p: [], ul: [] }; }
+    else if (/^[-*]\s+/.test(t)) { flush(); cur.ul.push(t.replace(/^[-*]\s+/, "")); }
+    else if (t === "") { flush(); }
+    else { para.push(t); }
+  });
+  flush();
+  secs.push(cur);
+  var first = secs[0];
+  var hasSections = secs.length > 1;
+  var body = first.p.slice();
+  if (!hasSections) { body = body.concat(first.ul.map(function (x) { return "\u2022 " + x; })); }
+  if (!body.length) { body = [""]; }
+  return {
+    body: body,
+    sections: hasSections ? secs.filter(function (x) { return x.p.length || x.ul.length; }).map(function (x) { return sec(x.h, x.p, x.ul); }) : null
+  };
+}
+
+function safeCommunityImage(src) { return typeof src === "string" && /^\/public\/uploads\/community\/[A-Za-z0-9._-]+$/.test(src) ? src : ""; }
+function safeLink(url) { return typeof url === "string" && /^https?:\/\//i.test(url) ? url : ""; }
+
+/* One community_posts row (from HUB.posts or from /news/post) -> hub item. */
+function postToItem(r) {
+  var parsed = parseBody(r.body);
+  var extra = { likes: 0, postId: r.postId, pinned: !!r.pinned, comments: r.comments || [],
+                image: safeCommunityImage(r.image), video: safeLink(r.video) };
+  if (r.sub) { extra.sub = r.sub; }
+  if (r.cat) { extra.cat = r.cat; }
+  if (parsed.sections) { extra.sections = parsed.sections; }
+  var o = item(r.id, r.type, r.title, r.date, r.author, extra.comments.length, r.lastBy || r.author,
+    r.lastDate || r.date, hueOf(r.title), parsed.body, extra);
+  if (r.type === "Discussion") { o.ago = agoText(daysSince(r.date)); }
+  return o;
+}
+
+function buildItems() {
+  var out = [];
+  if (!GAME) { return out; }
+  var N = GAME.name;
+
+  /* Editorial articles written in /admin/news (published only) */
+  (HUB.articles || []).forEach(function (r) {
+    out.push(item(r.id, "News", r.title, r.date, r.author, (r.comments || []).length, r.author, r.date,
+      hueOf(r.title), [r.excerpt], { likes: 0, articleId: r.articleId, html: r.html, image: r.image, category: r.category, comments: r.comments || [] }));
+  });
+
+  /* Store announcements and promotions for this product */
+  (HUB.news || []).forEach(function (r) {
+    var body = [];
+    if (r.discount > 0) {
+      var end = r.dateEnd || (r.duration ? addDays(r.date, r.duration) : "");
+      var line = N + " was announced at " + r.discount + "% off";
+      if (end) { line += end < TODAY ? ". The sale ended on " + fmtDate(end) + "." : ", available until " + fmtDate(end) + "."; }
+      else { line += "."; }
+      if (end >= TODAY || !end) { line += " Current store price: " + GAME.price + "."; }
+      body.push(line);
+    } else {
+      body.push("Official announcement for " + N + ".");
+    }
+    if (GAME.description) { body.push(clip(GAME.description, 220)); }
+    out.push(item(r.id, "News", r.title, r.date, N + " Team", 0, N + " Team", r.date, hueOf(r.title), body, { sale: r.discount, likes: 0 }));
+  });
+
+  /* Member reviews for this product */
+  (HUB.reviews || []).forEach(function (r) {
+    var paras = (r.text || "No written comment.").split(/\n{2,}/);
+    out.push(item(r.id, "Review", r.author + "'s review", r.date, r.author, 0, r.author, r.date, hueOf(r.author),
+      paras, { recommended: !!r.recommended, hours: typeof r.hours === "number" ? r.hours : null, score: r.score,
+               helpful: r.helpful || 0, funny: 0, likes: 0 }));
+  });
+
+  /* Discussions, screenshots, artwork, videos and guides with their comments */
+  (HUB.posts || []).forEach(function (r) { out.push(postToItem(r)); });
+
+  var early = (GAME.tags || []).join(" ").toLowerCase().indexOf("early access") !== -1 || (GAME.tags || []).join(" ").toLowerCase().indexOf("truy c\u1eadp s\u1edbm") !== -1;
+  SUBS = ["General Discussions", "Looking for Group", "Help & Troubleshooting", early ? "Early Access Feedback" : "Feedback & Suggestions"];
+  return out;
+}
+
+/* ---------- Product helpers ---------- */
+function safeImg(src) { return typeof src === "string" && src.indexOf("/public/assets/") === 0 ? src : ""; }
+function safeUpload(src) { return typeof src === "string" && /^\/public\/uploads\/news\/[A-Za-z0-9._-]+$/.test(src) ? src : ""; }
+
+/* Editorial article bodies are HTML written by admins. The server already strips unsafe markup;
+   this allow-list pass runs again before anything reaches the DOM. */
+var ARTICLE_TAGS = { P: 1, BR: 1, STRONG: 1, B: 1, EM: 1, I: 1, U: 1, H2: 1, H3: 1, UL: 1, OL: 1, LI: 1, BLOCKQUOTE: 1, A: 1, DIV: 1 };
+function articleNode(html) {
+  var doc = new DOMParser().parseFromString("<div id=\"root\">" + html + "</div>", "text/html");
+  function walk(node) {
+    Array.prototype.slice.call(node.childNodes).forEach(function (child) {
+      if (child.nodeType === 8) { child.remove(); return; }
+      if (child.nodeType !== 1) { return; }
+      walk(child);
+      if (!ARTICLE_TAGS[child.tagName]) { child.replaceWith.apply(child, Array.prototype.slice.call(child.childNodes)); return; }
+      var href = child.tagName === "A" ? (child.getAttribute("href") || "").trim() : "";
+      Array.prototype.slice.call(child.attributes).forEach(function (a) { child.removeAttribute(a.name); });
+      if (child.tagName === "A") {
+        if (/^(https?:|mailto:)/i.test(href)) { child.setAttribute("href", href); child.setAttribute("rel", "noopener noreferrer"); child.setAttribute("target", "_blank"); }
+        else { child.replaceWith.apply(child, Array.prototype.slice.call(child.childNodes)); }
+      }
+    });
+  }
+  var root = doc.getElementById("root");
+  walk(root);
+  var box = el("div", "articleBody");
+  while (root.firstChild) { box.appendChild(root.firstChild); }
+  return box;
+}
+function gameBg(hue) {
+  var img = GAME ? safeImg(GAME.image) : "";
+  return img ? "linear-gradient(rgba(0,0,0,.15), rgba(0,0,0,.15)), url('" + img + "') center / cover no-repeat" : gradient(hue);
+}
+function ratingText() {
+  return GAME.rating === null || GAME.rating === undefined ? "No ratings yet"
+    : Number(GAME.rating).toFixed(1) + " / 5 (" + GAME.reviewCount + (GAME.reviewCount === 1 ? " review)" : " reviews)");
+}
+function reviewMeta(a) {
+  if (typeof a.hours === "number") { return a.hours.toFixed(1) + " hrs on record"; }
+  return a.score ? reviewScoreText(a.score) : "";
+}
 
 var PAGE_SIZE = 8;
-var SEED_COMMENTS = [
-  { user: "gabe_fan", date: "2026-11-19", text: "Great post, thanks for sharing!" },
-  { user: "pixel_pete", date: "2026-11-20", text: "Looking forward to more of this." }
-];
-
 /* Safe DOM helper: always uses textContent, so user input can never inject HTML. */
 function el(tag, className, text) {
   var node = document.createElement(tag);
@@ -179,7 +197,13 @@ function hueOf(name) {
 }
 function byDate(a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); }
 function ofKind(k) { return ITEMS.filter(function (i) { return i.kind === k; }).sort(byDate); }
-function detailUrl(i) { return "/news/detail?id=" + i.id; }
+function hubQuery(params) {
+  var sp = new URLSearchParams();
+  if (GAME) { sp.set("game", GAME.id); }
+  Object.keys(params).forEach(function (k) { if (params[k] !== "" && params[k] !== null && params[k] !== undefined) { sp.set(k, params[k]); } });
+  return sp.toString();
+}
+function detailUrl(i) { return "/news/detail?" + hubQuery({ id: i.id }); }
 
 function buildPost(name, role, date, paragraphs) {
   var post = el("div", "post");
@@ -201,8 +225,7 @@ function buildPost(name, role, date, paragraphs) {
 
 /* ---------- Hub page (modeled on a Steam community hub) ---------- */
 var state = { type: "All", q: "", page: 1, sort: "", sub: "", cat: "", browse: "", rec: "" };
-var SUBS = ["General Discussions", "Community Servers/Groups", "Charts and Modding Help", "Beta Feedback", "Trading", "Events & Announcements"];
-var GUIDE_CATS = ["Classes", "Co-op", "Solo", "Enemy", "Bosses", "Gameplay", "Mechanic", "Map", "Movement", "Songs", "Producer", "Modding or Config", "Story or Lore", "Gamemode", "Secrets", "Achievements"];
+var SUBS = ["General Discussions", "Looking for Group", "Help & Troubleshooting", "Feedback & Suggestions", "Early Access Feedback"];
 var MEDIA_SORTS = [["popular", "Most Popular (All Time)"], ["recent", "Most Recent"]];
 var MAG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>';
 var BUBBLE = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M21 6h-2v9H6v2c0 .55.45 1 1 1h11l4 4V7c0-.55-.45-1-1-1zm-4 6V3c0-.55-.45-1-1-1H3c-.55 0-1 .45-1 1v14l4-4h10c.55 0 1-.45 1-1z"/></svg>';
@@ -214,10 +237,11 @@ function link(over) {
     if (s2[k] && !(k === "type" && s2[k] === "All")) { sp.set(k, s2[k]); }
   });
   if (s2.page > 1) { sp.set("page", s2.page); }
+  if (GAME) { sp.set("game", GAME.id); }
   var qs = sp.toString();
   return "/news" + (qs ? "?" + qs : "");
 }
-function tabUrl(k) { return "/news" + (k === "All" ? "" : "?type=" + k); }
+function tabUrl(k) { return "/news" + (GAME || k !== "All" ? "?" + hubQuery(k === "All" ? {} : { type: k }) : ""); }
 function go(over) { window.location.href = link(over); }
 
 function icon(svg, cls) {
@@ -293,12 +317,12 @@ function sortItems(arr, mode) {
   if (mode === "recent") { a.sort(byDate); }
   else if (mode === "helpful") { a.sort(function (x, y) { return (y.helpful || 0) - (x.helpful || 0); }); }
   else if (mode === "top") { a.sort(function (x, y) { return (y.rating || 0) - (x.rating || 0); }); }
-  else { a.sort(function (x, y) { return y.likes - x.likes; }); }
+  else { a.sort(function (x, y) { return (y.likes + y.replies) - (x.likes + x.replies); }); }
   return a;
 }
 function matches(a) {
   var needle = state.q.toLowerCase();
-  return !needle || (a.title + " " + a.excerpt).toLowerCase().indexOf(needle) !== -1;
+  return !needle || (a.title + " " + a.body.join(" ")).toLowerCase().indexOf(needle) !== -1;
 }
 function paginate(arr, size) {
   var pages = Math.max(1, Math.ceil(arr.length / size));
@@ -335,11 +359,14 @@ function section(title, href, node) {
 function emptyNode() { return el("div", "emptyRow", "Nothing here yet."); }
 
 /* --- cards --- */
+function thumbBg(a) {
+  return a.image ? "url('" + a.image + "') center / cover no-repeat" : gradient(a.hue);
+}
 function mediaCard(a, h) {
   var card = el("div", "mediaCard");
   var img = el("a", "mediaImg");
   img.href = detailUrl(a);
-  img.style.background = gradient(a.hue);
+  img.style.background = thumbBg(a);
   img.style.height = h + "px";
   img.setAttribute("aria-label", a.title);
   if (a.kind === "Video") { img.appendChild(el("span", "playBtn", "\u25B6")); }
@@ -393,6 +420,14 @@ function masonryNode(items) {
 function newsCard(a) {
   var c = el("div", "newsCard2");
   if (a.pinned) { c.appendChild(el("span", "ncPin", "PINNED")); }
+  if (safeUpload(a.image)) {
+    var th = el("img", "ncThumb");
+    th.src = safeUpload(a.image);
+    th.alt = "";
+    th.loading = "lazy";
+    th.style.cssText = "width:100%;max-height:160px;object-fit:cover;border-radius:3px;margin-bottom:8px";
+    c.appendChild(th);
+  }
   var t = el("a", "ncTitle", a.title);
   t.href = detailUrl(a);
   c.appendChild(t);
@@ -418,7 +453,7 @@ function reviewCard(a) {
   var vl = el("a", "verdictLink", a.recommended ? "Recommended" : "Not Recommended");
   vl.href = detailUrl(a);
   vt.appendChild(vl);
-  vt.appendChild(el("div", "rtHours", a.hours.toFixed(1) + " hrs on record"));
+  vt.appendChild(el("div", "rtHours", reviewMeta(a)));
   v.appendChild(th);
   v.appendChild(vt);
   c.appendChild(v);
@@ -445,9 +480,11 @@ function guideRow(a) {
   var t = el("a", "gTitle", a.title);
   t.href = detailUrl(a);
   top.appendChild(t);
-  var stars = el("span", "stars");
-  for (var i = 0; i < 5; i++) { stars.appendChild(el("span", i < Math.round(a.rating || 0) ? "star on" : "star", "\u2605")); }
-  top.appendChild(stars);
+  if (a.rating) {
+    var stars = el("span", "stars");
+    for (var i = 0; i < 5; i++) { stars.appendChild(el("span", i < Math.round(a.rating) ? "star on" : "star", "\u2605")); }
+    top.appendChild(stars);
+  }
   body.appendChild(top);
   body.appendChild(el("div", "gBy", "by " + a.author));
   body.appendChild(el("div", "gDesc", a.excerpt));
@@ -497,9 +534,11 @@ function guideCard(a) {
   c.appendChild(el("p", "fDesc", clip(a.excerpt, 170)));
   c.appendChild(el("div", "spacer"));
   var foot = el("div", "fStatRow");
-  var stars = el("span", "stars");
-  for (var i = 0; i < 5; i++) { stars.appendChild(el("span", i < Math.round(a.rating || 0) ? "star on" : "star", "\u2605")); }
-  foot.appendChild(stars);
+  if (a.rating) {
+    var stars = el("span", "stars");
+    for (var i = 0; i < 5; i++) { stars.appendChild(el("span", i < Math.round(a.rating) ? "star on" : "star", "\u2605")); }
+    foot.appendChild(stars);
+  }
   foot.appendChild(counts(a));
   c.appendChild(foot);
   return c;
@@ -554,21 +593,32 @@ function startFeed(content, items) {
   obs.observe(sentinel);
 }
 
+function tagChips(tags) {
+  var wrap = el("div", "tagChips");
+  (tags || []).forEach(function (t) { wrap.appendChild(el("span", "tagChip", t)); });
+  return wrap;
+}
+
 function renderAll(content) {
   var banner = el("div", "gameBanner");
   var stats = el("div", "bannerStats");
-  stats.appendChild(el("span", "green", GAME.inGame + " In-Game"));
-  stats.appendChild(el("span", "", GAME.chat + " in Group Chat"));
+  stats.appendChild(el("span", "green", ratingText()));
+  stats.appendChild(el("span", "", ofKind("News").length + " announcements"));
+  stats.appendChild(el("span", "", ofKind("Discussion").length + " discussions"));
   banner.appendChild(stats);
   var body = el("div", "bannerBody");
-  var cap = el("div", "capsuleBig", GAME.name);
-  cap.style.background = gradient(215);
+  var cap = el("div", "capsuleBig", safeImg(GAME.image) ? "" : GAME.name);
+  cap.style.background = gameBg(215);
+  cap.setAttribute("role", "img");
+  cap.setAttribute("aria-label", GAME.name);
   var txt = el("div", "bannerText");
-  txt.appendChild(el("p", "", GAME.desc));
+  txt.appendChild(el("p", "", clip(GAME.description || "", 420)));
+  if ((GAME.tags || []).length) { txt.appendChild(tagChips(GAME.tags)); }
   var price = el("div", "priceRow");
-  price.appendChild(el("span", "priceTag", GAME.price));
+  if (GAME.basePrice) { price.appendChild(el("del", "priceOld", GAME.basePrice)); }
+  price.appendChild(el("span", "priceTag" + (GAME.basePrice ? " sale" : ""), GAME.price));
   var store = el("a", "btn btn-dlink", "Visit the Store Page");
-  store.href = "/products";
+  store.href = GAME.storeUrl;
   price.appendChild(store);
   price.appendChild(actionButton("Post to the hub", "Discussion"));
   txt.appendChild(price);
@@ -581,13 +631,37 @@ function renderAll(content) {
   var latest = ofKind("News").slice(0, 3);
   var ng = el("div", "nGrid n3");
   latest.forEach(function (a) { ng.appendChild(newsCard(a)); });
+  if (!latest.length) { ng.appendChild(el("div", "emptyRow", "No announcements for " + GAME.name + " yet.")); }
   content.appendChild(section("Latest news", tabUrl("News"), ng));
 
   /* 2. Most popular content, endless scroll */
-  content.appendChild(el("p", "popularNote", "Most popular community and official content for the past week."));
+  content.appendChild(el("p", "popularNote", "Most popular community and official content for " + GAME.name + " this week."));
   content.appendChild(el("hr", "blueRule"));
   var skip = latest.map(function (a) { return a.id; });
   startFeed(content, sortItems(ITEMS.filter(function (i) { return skip.indexOf(i.id) === -1; }), "popular"));
+}
+
+/* Shown at /news without a valid ?game=: pick the product whose hub you want. */
+function renderChooser(content) {
+  var msg = HUB.requested ? "That product could not be found. Pick one below."
+    : "Pick a product to see its news, guides, reviews and community discussions.";
+  content.appendChild(el("p", "chooserNote", msg));
+  var grid = el("div", "chooserGrid");
+  ALL_GAMES.forEach(function (g) {
+    var card = el("a", "chooserCard");
+    card.href = g.hubUrl;
+    var img = el("div", "chooserImg");
+    img.style.background = safeImg(g.image) ? "url('" + safeImg(g.image) + "') center / cover no-repeat" : gradient(hueOf(g.name));
+    card.appendChild(img);
+    var info = el("div", "chooserInfo");
+    info.appendChild(el("div", "chooserName", g.name));
+    info.appendChild(el("div", "mutedText", g.price));
+    if ((g.tags || []).length) { info.appendChild(tagChips(g.tags)); }
+    card.appendChild(info);
+    grid.appendChild(card);
+  });
+  if (!ALL_GAMES.length) { grid.appendChild(emptyNode()); }
+  content.appendChild(grid);
 }
 
 function renderDiscussions(content) {
@@ -711,7 +785,7 @@ function renderGuides(content) {
     });
     main.appendChild(tiles);
   }
-  main.appendChild(el("h2", "gHeading", home ? "Popular Steam Guides" : (state.cat ? state.cat + " Guides" : "Guides")));
+  main.appendChild(el("h2", "gHeading", home ? "Popular Guides" : (state.cat ? state.cat + " Guides" : "Guides")));
   var mode = state.browse === "recent" ? "recent" : (state.browse === "top" ? "top" : "popular");
   var sorted = sortItems(guides, mode);
   var pg = paginate(sorted, PAGE_SIZE);
@@ -735,7 +809,7 @@ function renderGuides(content) {
   side.appendChild(filt);
   var browse = el("div", "subBox");
   browse.appendChild(el("div", "subHead", "BROWSE BY:"));
-  [["", "Home"], ["popular", "Most Popular"], ["top", "Top Rated All Time"], ["recent", "Most Recent"]].forEach(function (b) {
+  [["", "Home"], ["popular", "Most Popular"], ["recent", "Most Recent"]].forEach(function (b) {
     var a = el("a", "subItem" + (state.browse === b[0] && !state.cat ? " active" : ""), b[1]);
     a.href = link({ browse: b[0], cat: "", q: "" });
     browse.appendChild(a);
@@ -765,7 +839,7 @@ function renderReviews(content) {
   var pg = paginate(sortItems(list, state.sort || "helpful"), PAGE_SIZE);
   var grid = el("div", "rvGrid");
   pg.shown.forEach(function (a) { grid.appendChild(reviewCard(a)); });
-  if (!pg.shown.length) { grid.appendChild(emptyNode()); }
+  if (!pg.shown.length) { grid.appendChild(el("div", "emptyRow", state.q || state.rec ? "No reviews match your filters." : "No reviews for " + GAME.name + " yet. Be the first to write one.")); }
   content.appendChild(grid);
   var foot = el("div", "topicBar");
   foot.appendChild(el("span", "", pg.total + " reviews"));
@@ -776,6 +850,7 @@ function renderReviews(content) {
 function render() {
   var content = document.getElementById("hubContent");
   content.textContent = "";
+  showHubError(content);
   switch (state.type) {
     case "Discussion": renderDiscussions(content); break;
     case "Screenshot": renderMedia(content, "Screenshot", "Share a screenshot"); break;
@@ -793,34 +868,80 @@ function initPostForm() {
   var err = document.getElementById("postError");
   var kindSel = document.getElementById("postKind");
   var rev = document.getElementById("reviewFields");
-  kindSel.addEventListener("change", function () { rev.hidden = kindSel.value !== "Review"; });
+  var guideBox = document.getElementById("guideFields");
+  var subBox = document.getElementById("discussionFields");
+  var videoBox = document.getElementById("videoFields");
+  var imageBox = document.getElementById("imageFields");
+  var catSel = document.getElementById("postCat");
+  var subSel = document.getElementById("postSub");
+  var submitBtn = form.querySelector("button[type=submit]");
+  GUIDE_CATS.forEach(function (c) { var o = el("option", "", c); o.value = c; catSel.appendChild(o); });
+  SUBS.forEach(function (c) { var o = el("option", "", c); o.value = c; subSel.appendChild(o); });
+  kindSel.addEventListener("change", function () {
+    var k = kindSel.value;
+    rev.hidden = k !== "Review";
+    guideBox.hidden = k !== "Guide";
+    subBox.hidden = k !== "Discussion";
+    videoBox.hidden = k !== "Video";
+    imageBox.hidden = k === "Review" || k === "Discussion" || k === "Guide";
+  });
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     var kind = kindSel.value;
     var title = document.getElementById("postTitle").value.trim();
     var body = document.getElementById("postBody").value.trim();
     var file = document.getElementById("postImage").files[0];
-    var extra = {};
     if (["Discussion", "Artwork", "Screenshot", "Video", "Guide", "Review"].indexOf(kind) === -1) { err.textContent = "Choose a valid type."; return; }
+    if (!HUB.viewer) { err.textContent = "Only signed-in members can post."; return; }
     if (title.length < 5 || title.length > 100) { err.textContent = "Title must be 5-100 characters."; return; }
     if (body.length < 10 || body.length > 1000) { err.textContent = "Description must be 10-1000 characters."; return; }
     if (file && (["image/png", "image/jpeg", "image/gif"].indexOf(file.type) === -1 || file.size > 2 * 1024 * 1024)) {
       err.textContent = "Image must be PNG, JPG or GIF and at most 2 MB."; return;
     }
+    var data = new FormData();
+    data.append("csrf", HUB.csrf || "");
+    data.append("game_id", GAME.id);
+    data.append("type", kind);
+    data.append("title", title);
+    data.append("body", body);
     if (kind === "Review") {
       var hrs = parseFloat(document.getElementById("postHours").value);
       if (isNaN(hrs) || hrs < 0 || hrs > 99999) { err.textContent = "Hours played must be between 0 and 99999."; return; }
-      extra = { recommended: document.getElementById("postRec").value === "yes", hours: hrs, helpful: 0, funny: 0, products: 1, reviews: 1 };
+      data.append("hours", String(hrs));
+      data.append("recommended", document.getElementById("postRec").value);
     }
+    if (kind === "Guide") {
+      if (GUIDE_CATS.indexOf(catSel.value) === -1) { err.textContent = "Choose a valid category."; return; }
+      data.append("category", catSel.value);
+    }
+    if (kind === "Discussion") { data.append("sub", subSel.value); }
+    if (kind === "Video") { data.append("video", document.getElementById("postVideo").value.trim()); }
+    if (file && !imageBox.hidden) { data.append("image", file); }
     err.textContent = "";
-    var nextId = ITEMS.reduce(function (m, i) { return Math.max(m, i.id); }, 0) + 1;
-    var today = new Date().toISOString().slice(0, 10);
-    ITEMS.push(item(nextId, kind, title, today, "You", 0, "You", today, hueOf(title), [body], extra));
-    form.reset();
-    rev.hidden = true;
-    if (window.jQuery) { window.jQuery("#postModal").modal("hide"); }
-    render();
+    submitBtn.disabled = true;
+    fetch("/news/post", { method: "POST", body: data, credentials: "same-origin" })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok && j.ok, j: j }; }); })
+      .then(function (res) {
+        if (!res.ok) { err.textContent = res.j.message || "Could not save your post."; return; }
+        if (res.j.reload) { window.location.reload(); return; }
+        ITEMS.push(postToItem(res.j.post));
+        form.reset();
+        rev.hidden = true; guideBox.hidden = true; videoBox.hidden = true; subBox.hidden = kindSel.value !== "Discussion";
+        if (window.jQuery) { window.jQuery("#postModal").modal("hide"); }
+        render();
+      })
+      .catch(function () { err.textContent = "Could not reach the server."; })
+      .then(function () { submitBtn.disabled = false; });
   });
+  kindSel.dispatchEvent(new Event("change"));
+}
+
+function showHubError(content) {
+  if (HUB.error) {
+    var box = el("p", "errorText", HUB.error);
+    box.setAttribute("role", "alert");
+    content.appendChild(box);
+  }
 }
 
 function initList() {
@@ -832,9 +953,20 @@ function initList() {
   state.page = isNaN(p) || p < 1 ? 1 : p;
   ["sort", "sub", "cat", "browse", "rec"].forEach(function (k) { state[k] = (params.get(k) || "").slice(0, 40); });
 
-  document.getElementById("gameTitle").textContent = GAME.name;
-  document.title = "Steam Community :: " + GAME.name;
+  var title = document.getElementById("gameTitle");
   var tabs = document.getElementById("catTabs");
+  if (!GAME) {
+    title.textContent = "Community Hubs";
+    document.title = "Steam Community :: Hubs";
+    tabs.hidden = true;
+    showHubError(document.getElementById("hubContent"));
+    renderChooser(document.getElementById("hubContent"));
+    return;
+  }
+
+  ITEMS = buildItems();
+  title.textContent = GAME.name;
+  document.title = "Steam Community :: " + GAME.name;
   TABS.forEach(function (x) {
     var li = el("li", x.k === state.type ? "active" : "");
     var a = el("a", "", x.l);
@@ -842,6 +974,7 @@ function initList() {
     li.appendChild(a);
     tabs.appendChild(li);
   });
+  initSwitcher(state.type === "All" ? {} : { type: state.type });
   initPostForm();
   render();
 
@@ -850,6 +983,21 @@ function initList() {
   top.addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
   document.body.appendChild(top);
   window.addEventListener("scroll", function () { top.classList.toggle("show", window.scrollY > 600); });
+}
+
+/* Dropdown in the hub header to jump to another product's hub. */
+function initSwitcher(keep) {
+  var headTop = document.querySelector(".hubHeadTop");
+  if (!headTop || ALL_GAMES.length < 2) { return; }
+  var opts = ALL_GAMES.map(function (g) { return [g.id, g.name]; });
+  var sel = selectNode(opts, GAME.id, function (id) {
+    var sp = new URLSearchParams({ game: id });
+    Object.keys(keep).forEach(function (k) { sp.set(k, keep[k]); });
+    window.location.href = "/news?" + sp.toString();
+  });
+  sel.className = "dsel hubSwitch";
+  sel.setAttribute("aria-label", "Switch product hub");
+  headTop.insertBefore(sel, headTop.querySelector(".btn-storepage"));
 }
 
 /* ---------- Review layout (modeled on a Steam review page) ---------- */
@@ -861,7 +1009,7 @@ function renderReview(it, box) {
 
   var top = el("div", "reviewTop");
   var capsule = el("div", "capsule");
-  capsule.style.background = gradient(it.hue);
+  capsule.style.background = gameBg(it.hue);
   capsule.appendChild(el("span", "", GAME.name));
   var info = el("div");
   var verdict = el("div", "verdict");
@@ -870,7 +1018,7 @@ function renderReview(it, box) {
   verdict.appendChild(thumb);
   var vt = el("div");
   vt.appendChild(el("div", "verdictText " + (it.recommended ? "up" : "down"), it.recommended ? "Recommended" : "Not Recommended"));
-  vt.appendChild(el("div", "mutedText", it.hours.toFixed(1) + " hrs on record"));
+  vt.appendChild(el("div", "mutedText", reviewMeta(it)));
   verdict.appendChild(vt);
   info.appendChild(verdict);
   top.appendChild(capsule);
@@ -912,10 +1060,10 @@ function renderReview(it, box) {
   av.style.background = gradient(hueOf(it.author));
   side.appendChild(av);
   side.appendChild(el("span", "name", it.author));
-  side.appendChild(el("div", "mutedText", it.products + " products in account"));
-  side.appendChild(el("div", "mutedText", it.reviews + " reviews"));
+  if (typeof it.products === "number") { side.appendChild(el("div", "mutedText", it.products + " products in account")); }
+  if (typeof it.reviews === "number") { side.appendChild(el("div", "mutedText", it.reviews + " reviews")); }
   var all = el("a", "", "See all reviews");
-  all.href = "/news?type=Review";
+  all.href = tabUrl("Review");
   side.appendChild(all);
 
   layout.appendChild(card);
@@ -939,14 +1087,15 @@ function initHead(it) {
   TABS.forEach(function (x) {
     var li = el("li", x.k === it.kind ? "active" : "");
     var a = el("a", "", x.l);
-    a.href = x.k === "All" ? "/news" : "/news?type=" + x.k;
+    a.href = tabUrl(x.k);
     li.appendChild(a);
     tabs.appendChild(li);
   });
+  initSwitcher({});
   var c = document.getElementById("crumbs");
   c.textContent = "";
-  var g = el("a", "", GAME.name); g.href = "/news";
-  var k = el("a", "", PLURAL[it.kind]); k.href = "/news?type=" + it.kind;
+  var g = el("a", "", GAME.name); g.href = tabUrl("All");
+  var k = el("a", "", PLURAL[it.kind]); k.href = tabUrl(it.kind);
   c.appendChild(g);
   c.appendChild(document.createTextNode(" > "));
   c.appendChild(k);
@@ -1013,7 +1162,7 @@ function renderPost(it, box) {
   var isGuide = it.kind === "Guide";
   var isMedia = ["Artwork", "Screenshot", "Video"].indexOf(it.kind) !== -1;
   var hasDesc = isGuide || isMedia;
-  favs = Math.round(it.replies * 1.5) + 3;
+  favs = 0;
 
   var head = el("div", "postHead");
   head.id = "overview";
@@ -1030,7 +1179,6 @@ function renderPost(it, box) {
     var stars = el("div", "stars");
     for (var i = 0; i < 5; i++) { stars.appendChild(el("span", i < Math.round(it.rating) ? "star on" : "star", "\u2605")); }
     rate.appendChild(stars);
-    rate.appendChild(el("div", "mutedText", (it.replies * 2 + 10) + " ratings"));
     top.appendChild(rate);
   }
   head.appendChild(top);
@@ -1044,14 +1192,34 @@ function renderPost(it, box) {
 
   if (isMedia) {
     var hero = el("div", "hero");
-    hero.style.background = gradient(it.hue);
+    hero.style.background = thumbBg(it);
     hero.style.height = "320px";
     hero.style.position = "relative";
     if (it.kind === "Video") { hero.appendChild(el("span", "playBtn", "\u25B6")); }
     main.appendChild(hero);
+    if (it.video) {
+      var vl = el("a", "", "Watch the video");
+      vl.href = it.video;
+      vl.target = "_blank";
+      vl.rel = "noopener noreferrer";
+      var vp = el("p", "mutedText");
+      vp.appendChild(vl);
+      main.appendChild(vp);
+    }
+  }
+  if (it.html && safeUpload(it.image)) {
+    var cover = el("img", "articleCover");
+    cover.src = safeUpload(it.image);
+    cover.alt = it.title;
+    cover.style.cssText = "width:100%;max-height:360px;object-fit:cover;border-radius:3px;margin-bottom:12px";
+    main.appendChild(cover);
   }
   var anchors = [{ label: "Overview", target: "#overview" }];
-  if (it.sections) {
+  if (it.html) {
+    var artWrap = el("section", "sec");
+    artWrap.appendChild(articleNode(it.html));
+    main.appendChild(artWrap);
+  } else if (it.sections) {
     it.sections.forEach(function (sc, n) {
       var wrap = el("section", "sec");
       wrap.id = "sec-" + n;
@@ -1087,15 +1255,14 @@ function renderPost(it, box) {
   side.appendChild(by);
 
   var det = sideBox("");
-  det.appendChild(kv("Category:", it.kind === "News" ? "Announcement" : (it.kind === "Guide" ? ([].concat(it.cats || it.cat || []).join(", ") || "Guide") : it.kind)));
+  det.appendChild(kv("Category:", it.kind === "News" ? (it.sale > 0 ? "Sale announcement" : "Announcement") : (it.kind === "Guide" ? ([].concat(it.cats || it.cat || []).join(", ") || "Guide") : it.kind)));
   det.appendChild(kv("Language:", "English"));
   det.appendChild(kv("Posted", fmtDate(it.date)));
   det.appendChild(kv("Updated", fmtDate(it.lastDate)));
   side.appendChild(det);
 
   var stats = sideBox("");
-  stats.appendChild(kv("Unique Visitors", String(it.replies * 14 + 120)));
-  stats.appendChild(kv("Current Favorites", String(favs), "favCount"));
+  stats.appendChild(kv("Comments", String(it.comments ? it.comments.length : 0), "sideCommentCount"));
   side.appendChild(stats);
 
   if (isGuide) {
@@ -1173,43 +1340,116 @@ function addComment(c) {
   renderComments();
 }
 
-function initComments(it) {
-  var users = ["gabe_fan", "pixel_pete", "modder99", "saigon_gamer", "indie_lover", "padmaster"];
-  var texts = ["Great post, thanks for sharing!", "Looking forward to more of this.", "This helped a lot, thank you.",
-               "Does this still work after the latest patch?", "Bookmarked for later.", "Nicely written!", "Thanks everyone for the feedback!"];
+function initArticleComments(it) {
   postAuthor = it.author;
-  texts.forEach(function (t, n) {
-    comments.push({ user: n === texts.length - 1 ? it.author : users[n], date: it.lastDate, text: t });
-  });
+  comments = (it.comments || []).map(function (c) { return { user: c.user, date: c.date, text: c.text }; });
   renderComments();
 
   var form = document.getElementById("commentForm");
   var text = document.getElementById("commentText");
   var error = document.getElementById("commentError");
+  var button = form.querySelector("button[type=submit]");
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     var value = text.value.trim();
     if (value.length < 3) { error.textContent = "Comment must be at least 3 characters."; return; }
     if (value.length > 500) { error.textContent = "Comment must be 500 characters or fewer."; return; }
+    if (!HUB.viewer) { error.textContent = "Only signed-in members can comment."; return; }
     error.textContent = "";
-    addComment({ user: "You", date: new Date().toISOString().slice(0, 10), text: value });
-    text.value = "";
+    var body = new FormData();
+    body.append("article_id", String(it.articleId));
+    body.append("content", value);
+    body.append("csrf", HUB.csrf || "");
+    button.disabled = true;
+    fetch("/news/comment", { method: "POST", body: body, credentials: "same-origin" })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok && j.ok, j: j }; }); })
+      .then(function (res) {
+        error.textContent = res.j.message || (res.ok ? "Comment sent." : "Could not send the comment.");
+        if (res.ok) { text.value = ""; }
+      })
+      .catch(function () { error.textContent = "Could not reach the server."; })
+      .then(function () { button.disabled = false; });
   });
 }
 
+/* Comments on a community post are saved straight to the database and shown at once. */
+function initPostComments(it) {
+  postAuthor = it.author;
+  comments = (it.comments || []).map(function (c) { return { user: c.user, date: c.date, text: c.text }; });
+  renderComments();
+
+  var form = document.getElementById("commentForm");
+  var text = document.getElementById("commentText");
+  var error = document.getElementById("commentError");
+  var button = form.querySelector("button[type=submit]");
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var value = text.value.trim();
+    if (value.length < 3) { error.textContent = "Comment must be at least 3 characters."; return; }
+    if (value.length > 500) { error.textContent = "Comment must be 500 characters or fewer."; return; }
+    if (!HUB.viewer) { error.textContent = "Only signed-in members can comment."; return; }
+    error.textContent = "";
+    var body = new FormData();
+    body.append("post_id", String(it.postId));
+    body.append("content", value);
+    body.append("csrf", HUB.csrf || "");
+    button.disabled = true;
+    fetch("/news/post-comment", { method: "POST", body: body, credentials: "same-origin" })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok && j.ok, j: j }; }); })
+      .then(function (res) {
+        if (res.ok && res.j.comment) {
+          text.value = "";
+          addComment({ user: res.j.comment.user, date: res.j.comment.date, text: res.j.comment.text });
+          var side = document.getElementById("sideCommentCount");
+          if (side) { side.textContent = comments.length; }
+        } else {
+          error.textContent = res.j.message || "Could not send the comment.";
+        }
+      })
+      .catch(function () { error.textContent = "Could not reach the server."; })
+      .then(function () { button.disabled = false; });
+  });
+}
+
+function initComments(it) {
+  if (it.articleId) { initArticleComments(it); return; }
+  if (it.postId) { initPostComments(it); return; }
+  /* Store announcements and reviews have no comment storage in the database. */
+  document.getElementById("comments").hidden = true;
+}
+
 function initArticle() {
-  var id = parseInt(new URLSearchParams(window.location.search).get("id"), 10);
-  var it = ITEMS.filter(function (a) { return a.id === id; })[0];
+  var id = new URLSearchParams(window.location.search).get("id") || "";
   var box = document.getElementById("article");
   box.textContent = "";
+
+  if (!GAME) {
+    document.getElementById("gameTitle").textContent = "Community Hubs";
+    document.getElementById("comments").hidden = true;
+    box.appendChild(el("h1", "topicHeading", "Choose a product first"));
+    var chooseMsg = el("p", "mutedText", "Posts belong to a product hub. ");
+    var chooseLink = el("a", "", "Browse all product hubs");
+    chooseLink.href = "/news";
+    chooseMsg.appendChild(chooseLink);
+    box.appendChild(chooseMsg);
+    return;
+  }
+
+  ITEMS = buildItems();
+  var it = ITEMS.filter(function (a) { return a.id === id; })[0];
   document.getElementById("gameTitle").textContent = GAME.name;
 
   if (!it) {
     box.appendChild(el("h1", "topicHeading", "Post not found"));
-    box.appendChild(el("p", "mutedText", "The post you are looking for does not exist."));
+    var missMsg = el("p", "mutedText", "The post you are looking for does not exist in the " + GAME.name + " hub. ");
+    var missLink = el("a", "", "Back to " + GAME.name);
+    missLink.href = tabUrl("All");
+    missMsg.appendChild(missLink);
+    box.appendChild(missMsg);
     document.getElementById("comments").hidden = true;
     return;
   }
+
   document.title = "Steam Community :: " + it.title;
   initHead(it);
   if (it.kind === "Review") { renderReview(it, box); } else { renderPost(it, box); }

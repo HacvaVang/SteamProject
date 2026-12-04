@@ -3,9 +3,15 @@
 require_once BASE_PATH . '/app/Controllers/HomeController.php';
 require_once BASE_PATH . '/app/Controllers/AuthController.php';
 require_once BASE_PATH . '/app/Controllers/CartController.php';
+require_once BASE_PATH . '/app/Controllers/NewsController.php';
+require_once BASE_PATH . '/app/Controllers/StoreAdminApiController.php';
+require_once BASE_PATH . '/app/Controllers/ProductApiController.php';
 
 $authController = new AuthController();
 $cartController = new CartController();
+$newsController = new NewsController();
+$storeAdminApiController = new StoreAdminApiController();
+$productApiController = new ProductApiController();
 
 $renderView = static function (string $view, string $title, string $layout = 'main.php'): void {
     $content = '';
@@ -78,6 +84,13 @@ $router->get('/cart', static function () use ($renderView): void {
 });
 $router->post('/cart/sync', [$cartController, 'sync']);
 $router->post('/cart/checkout', [$cartController, 'checkout']);
+$router->get('/api/products', [$productApiController, 'index']);
+$router->get('/api/session', [$authController, 'sessionStatus']);
+$router->post('/api/auth/login', [$authController, 'apiLogin']);
+$router->get('/api/admin/products', [$storeAdminApiController, 'products']);
+$router->post('/api/admin/products', [$storeAdminApiController, 'products']);
+$router->get('/api/admin/commerce', [$storeAdminApiController, 'commerce']);
+$router->post('/api/admin/commerce', [$storeAdminApiController, 'commerce']);
 $router->get('/admin/products', static function () use ($renderAdminView): void {
     $renderAdminView('admin/products/index.php', 'SteamProject - Quản lý sản phẩm');
 });
@@ -97,6 +110,17 @@ $router->get('/admin/news', static function () use ($renderAdminView): void {
 $router->post('/admin/news', static function () use ($renderAdminView): void {
     $renderAdminView('admin/news/index.php', 'SteamProject - Quản lý tin tức');
 });
+$router->get('/admin/news/data', [$newsController, 'data']);
+$router->post('/admin/news/save', [$newsController, 'save']);
+$router->post('/admin/news/delete', [$newsController, 'delete']);
+$router->post('/admin/news/comment', [$newsController, 'moderateComment']);
+$router->post('/news/comment', [$newsController, 'comment']);
+$router->post('/news/post', [$newsController, 'createPost']);
+$router->post('/news/post-comment', [$newsController, 'createPostComment']);
+$router->post('/admin/news/post', [$newsController, 'moderatePost']);
+$router->post('/admin/news/post-comment', [$newsController, 'moderatePostComment']);
+$router->post('/admin/news/post-save', [$newsController, 'savePost']);
+$router->post('/admin/news/comment-save', [$newsController, 'saveComment']);
 
 $router->get('/admin/qa', static function () use ($renderAdminView): void {
     $renderAdminView('admin/qa/index.php', 'Steam Admin - Q&A');
@@ -168,77 +192,6 @@ $router->get('/login', [$authController, 'showLogin']);
 $router->post('/login', [$authController, 'login']);
 $router->get('/register', [$authController, 'showRegister']);
 $router->post('/register', [$authController, 'register']);
+$router->get('/user', [$authController, 'profile']);
+$router->post('/user', [$authController, 'updateProfile']);
 $router->post('/logout', [$authController, 'logout']);
-
-$router->post('/mode', static function (): void {
-    $clientAddress = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
-    if (!in_array($clientAddress, ['127.0.0.1', '::1'], true)) {
-        http_response_code(403);
-        exit;
-    }
-
-    $targetMode = (string) ($_POST['switch_mode'] ?? '');
-    $returnPage = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) ($_POST['return_page'] ?? 'home'));
-    $returnPaths = [
-        'home' => BASE_URL . '/',
-        'products' => BASE_URL . '/products',
-        'product' => BASE_URL . '/product',
-        'cart' => BASE_URL . '/cart',
-        'login' => BASE_URL . '/login',
-        'register' => BASE_URL . '/register',
-        'admin_products' => BASE_URL . '/admin/products',
-        'admin_orders' => BASE_URL . '/admin/orders',
-        'admin_news' => BASE_URL . '/admin/news',
-        'news' => BASE_URL . '/news',
-        'news_detail' => BASE_URL . '/news/detail',
-        'about' => BASE_URL . '/about',
-        'forums' => BASE_URL . '/forums',
-        'faq' => BASE_URL . '/faq',
-        'user' => BASE_URL . '/user',
-        'qa' => BASE_URL . '/qa',
-        'admin_qa' => BASE_URL . '/admin/qa'
-    ];
-    $returnPath = $returnPaths[$returnPage] ?? BASE_URL . '/';
-
-    if ($targetMode === 'guest') {
-        unset($_SESSION['user'], $_SESSION['force_user']);
-        if (in_array($returnPage, ['admin_products', 'admin_orders', 'cart', 'user'], true)) {
-            $returnPath = BASE_URL . '/products';
-        }
-    } elseif ($targetMode === 'grant_admin') {
-        unset($_SESSION['force_user']);
-        if (!isset($_SESSION['user']) || !is_array($_SESSION['user'])) {
-            $_SESSION['user'] = [
-                'username' => 'admin',
-                'name' => 'Admin',
-                'role' => 'admin',
-            ];
-        } else {
-            $_SESSION['user']['role'] = 'admin';
-        }
-        $returnPath = BASE_URL . '/admin/products';
-    } elseif ($targetMode === 'revoke_admin') {
-        $_SESSION['force_user'] = true;
-        if (!isset($_SESSION['user']) || !is_array($_SESSION['user'])) {
-            $_SESSION['user'] = [
-                'username' => 'user',
-                'name' => 'User',
-                'role' => 'user',
-            ];
-        } else {
-            $_SESSION['user']['role'] = 'user';
-            if (strtolower((string) ($_SESSION['user']['username'] ?? '')) === 'admin') {
-                $_SESSION['user']['username'] = 'user';
-            }
-            if (strtolower((string) ($_SESSION['user']['name'] ?? '')) === 'admin') {
-                $_SESSION['user']['name'] = 'User';
-            }
-        }
-        if (in_array($returnPage, ['admin_products', 'admin_orders'], true)) {
-            $returnPath = BASE_URL . '/products';
-        }
-    }
-
-    header('Location: ' . $returnPath);
-    exit;
-});

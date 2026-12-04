@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/imgrel.php';
-require_once dirname(__DIR__, 2) . '/database/db_connect.php';
+require_once __DIR__ . '/auth.php';
+require_once dirname(__DIR__, 2) . '/database/game_store_database/database/db_connect.php';
 
 function syncStoreProductImages(): int
 {
@@ -8,7 +9,8 @@ function syncStoreProductImages(): int
     $imageDirectory = $projectRoot . '/public/assets/images/products';
     $database = getAppDatabaseConnection();
     $games = $database->query(
-        'SELECT game_id, steam_app_id, image_url FROM games WHERE steam_app_id IS NOT NULL'
+        'SELECT game_id, steam_app_id, image_url FROM games
+         WHERE steam_app_id IS NOT NULL AND is_active = 1'
     )->fetchAll();
     $updateImage = $database->prepare('UPDATE games SET image_url = :image_url WHERE game_id = :game_id');
     $updated = 0;
@@ -150,19 +152,21 @@ function saveStoreProducts(array $products): bool
     );
     $incomingIds = [];
     $upsertGame = $database->prepare(
-        'INSERT INTO games (game_id, name, description, image_url, base_price, final_price, discount_check)
-         VALUES (:game_id, :name, :description, :image_url, :base_price, :final_price, :discount_check)
-         ON CONFLICT(game_id) DO UPDATE SET
-           name = excluded.name,
-           description = excluded.description,
-           image_url = excluded.image_url,
-           base_price = excluded.base_price,
-           final_price = excluded.final_price,
-           discount_check = excluded.discount_check'
+        'INSERT INTO games
+            (game_id, name, description, image_url, base_price, final_price, discount_check, is_active)
+         VALUES
+            (:game_id, :name, :description, :image_url, :base_price, :final_price, :discount_check, 1)
+         ON DUPLICATE KEY UPDATE
+            name = VALUES(name),
+            description = VALUES(description),
+            image_url = VALUES(image_url),
+            base_price = VALUES(base_price),
+            final_price = VALUES(final_price),
+            discount_check = VALUES(discount_check),
+            is_active = 1'
     );
     $deleteTags = $database->prepare('DELETE FROM game_tags WHERE game_id = :game_id');
-    $insertTag = $database->prepare('INSERT OR IGNORE INTO game_tags (game_id, tag) VALUES (:game_id, :tag)');
-    $deleteGame = $database->prepare('DELETE FROM games WHERE game_id = :game_id');
+    $insertTag = $database->prepare('INSERT IGNORE INTO game_tags (game_id, tag) VALUES (:game_id, :tag)');
 
     $database->beginTransaction();
     try {
@@ -192,9 +196,10 @@ function saveStoreProducts(array $products): bool
             $incomingIds[$product['game_id']] = true;
         }
 
+        $deactivateGames = $database->prepare('UPDATE games SET is_active = 0 WHERE game_id = :game_id');
         foreach ($existingIds as $existingId) {
             if (!isset($incomingIds[$existingId])) {
-                $deleteGame->execute([':game_id' => (int) $existingId]);
+                $deactivateGames->execute([':game_id' => (int) $existingId]);
             }
         }
 
@@ -229,6 +234,7 @@ function getStoreProducts(array $incomingProducts = []): array
         'SELECT game_id, steam_app_id, name, description, image_url, base_price, final_price,
                 discount_check
          FROM games
+         WHERE is_active = 1
          ORDER BY game_id'
     )->fetchAll();
 
@@ -287,7 +293,9 @@ function findStoreProductById(array $products, string $id): ?array
 
 function generateNextProductId(array $products): string
 {
-    $maxNum = 0;
+    $maxNum = (int) getAppDatabaseConnection()->query(
+        'SELECT COALESCE(MAX(game_id), 0) FROM games'
+    )->fetchColumn();
     foreach ($products as $item) {
         $id = (string) ($item['game_id'] ?? $item['id'] ?? '');
         if (ctype_digit($id)) {
@@ -295,25 +303,4 @@ function generateNextProductId(array $products): string
         }
     }
     return (string) ($maxNum + 1);
-}
-
-function isAdminUser(mixed $user = null): bool
-{
-    if (!empty($_SESSION['force_user'])) {
-        return false;
-    }
-
-    $candidate = $user ?? ($_SESSION['user'] ?? null);
-    if (empty($candidate)) {
-        return false;
-    }
-
-    if (is_array($candidate)) {
-        $role = strtolower((string) ($candidate['role'] ?? ''));
-        $username = strtolower((string) ($candidate['username'] ?? ''));
-        $name = strtolower((string) ($candidate['name'] ?? ''));
-        return $role === 'admin' || $username === 'admin' || $name === 'admin';
-    }
-
-    return strtolower((string) $candidate) === 'admin';
 }

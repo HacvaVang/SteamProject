@@ -32,6 +32,16 @@
     font-size: 14px;
 }
 
+.loginSuccess {
+    margin: 0 0 16px;
+    padding: 10px 12px;
+    border-radius: 4px;
+    background-color: rgba(92, 184, 92, 0.16);
+    border: 1px solid #5cb85c;
+    color: #b6e7b6;
+    font-size: 14px;
+}
+
 .loginField {
     margin-bottom: 16px;
 }

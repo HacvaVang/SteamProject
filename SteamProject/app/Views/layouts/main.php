@@ -5,6 +5,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 require_once __DIR__ . '/../../Helpers/product_data.php';
+require_once __DIR__ . '/../../Helpers/csrf.php';
 
 $requestPath = rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/') ?: '/';
 if (strpos($requestPath, '/public/') === 0) {
@@ -31,13 +32,16 @@ $routeNames = [
     '/contact' => 'contact',
 ];
 $currRoute = $routeNames[$requestPath] ?? 'home';
+if (in_array($currRoute, ['products', 'product', 'cart'], true)) {
+    $scripts[] = '/public/assets/js/store-cookie-api.js';
+}
 
 $isActive = static function (string $route) use ($currRoute): bool {
     return $currRoute === $route;
 };
 
-$loggedInUser = $currentUser ?? ($_SESSION['user'] ?? null);
-$isLoggedIn = !empty($loggedInUser) || !empty($_SESSION['force_user']);
+$loggedInUser = currentAuthenticatedUser();
+$isLoggedIn = !empty($loggedInUser);
 $isAdmin = isAdminUser($loggedInUser);
 
 $userLabel = $isLoggedIn
@@ -60,6 +64,7 @@ $safeCurrRoute = htmlspecialchars($currRoute, ENT_QUOTES, 'UTF-8');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
     <title><?= htmlspecialchars($pageTitle ?? 'SteamProject') ?></title>
 
     <?php foreach ($vendorStyles ?? [] as $css): ?>
@@ -82,13 +87,14 @@ $safeCurrRoute = htmlspecialchars($currRoute, ENT_QUOTES, 'UTF-8');
   <main class="content-wrap">
     <?= $content ?? '' ?>
   </main>
-  <div class="globalSwitchWrap" hidden>
+  <div class="globalSwitchWrap">
     <nav class="modeSwitchBar" aria-label="Chuyển đổi chế độ Admin / Store">
       <span class="modeSwitchLabel">
         Chế độ hiện tại: <strong><?= $isAdmin ? 'Admin' : ($isLoggedIn ? 'User thường' : 'Khách') ?></strong>
       </span>
 
       <div class="modeSwitchControls">
+        <?php if ($isAdmin): ?>
         <a
           href="<?= htmlspecialchars(BASE_URL, ENT_QUOTES, 'UTF-8') ?>/admin/products"
           class="modeSwitchBtn <?= $isActive('admin_products') ? 'is-active' : '' ?>"
@@ -108,6 +114,7 @@ $safeCurrRoute = htmlspecialchars($currRoute, ENT_QUOTES, 'UTF-8');
         >
           Admin Giỏ hàng &amp; đơn hàng
         </a>
+        <?php endif; ?>
 
         <a
           href="<?= htmlspecialchars(BASE_URL, ENT_QUOTES, 'UTF-8') ?>/products"
@@ -116,23 +123,12 @@ $safeCurrRoute = htmlspecialchars($currRoute, ENT_QUOTES, 'UTF-8');
           Store Sản phẩm
         </a>
 
-        <form method="POST" action="<?= htmlspecialchars(BASE_URL, ENT_QUOTES, 'UTF-8') ?>/mode" class="modeSwitchForm">
-          <input type="hidden" name="return_page" value="<?= $safeCurrRoute ?>">
-          <?php if ($isAdmin): ?>
-            <button type="submit" name="switch_mode" value="revoke_admin" class="modeSwitchToggleBtn">
-              Đổi sang User thường
-            </button>
-          <?php else: ?>
-            <button type="submit" name="switch_mode" value="grant_admin" class="modeSwitchToggleBtn">
-              Bật quyền Admin (test)
-            </button>
-          <?php endif; ?>
-          <?php if ($isLoggedIn): ?>
-            <button type="submit" name="switch_mode" value="guest" class="modeSwitchToggleBtn">
-              Chuyển sang Guest (không đăng nhập)
-            </button>
-          <?php endif; ?>
-        </form>
+        <?php if ($isLoggedIn): ?>
+          <form method="POST" action="<?= htmlspecialchars(BASE_URL, ENT_QUOTES, 'UTF-8') ?>/logout" class="modeSwitchForm">
+            <?= csrf_field() ?>
+            <button type="submit" class="modeSwitchToggleBtn">Đăng xuất</button>
+          </form>
+        <?php endif; ?>
       </div>
     </nav>
   </div>
