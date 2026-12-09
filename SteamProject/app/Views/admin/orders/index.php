@@ -16,26 +16,16 @@ $tab = (string) ($_GET['tab'] ?? $_POST['tab'] ?? 'carts');
 $tab = in_array($tab, ['carts', 'orders'], true) ? $tab : 'carts';
 
 if ($isAdmin && $_SERVER['REQUEST_METHOD'] === 'POST') {
-<<<<<<< Updated upstream
     $recordType = (string) ($_POST['record_type'] ?? '');
     $recordAction = (string) ($_POST['record_action'] ?? 'update');
     $recordId = filter_var($_POST['record_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     $status = (string) ($_POST['status'] ?? '');
-=======
-    if ($databaseFreePreview) {
-        $adminError = 'Không thể cập nhật đơn hàng trong chế độ xem trước không có database.';
-    } else {
-        $recordType = (string) ($_POST['record_type'] ?? '');
-        $recordId = filter_var($_POST['record_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        $status = (string) ($_POST['status'] ?? '');
->>>>>>> Stashed changes
 
         try {
             if ($recordId === false) {
                 throw new InvalidArgumentException('Mã giỏ hàng hoặc đơn hàng không hợp lệ.');
             }
 
-<<<<<<< Updated upstream
         if ($recordType === 'cart') {
             if ($recordAction === 'delete') {
                 $updated = deleteAdminStoreCart($recordId);
@@ -54,21 +44,10 @@ if ($isAdmin && $_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         } else {
             throw new InvalidArgumentException('Loại dữ liệu cần cập nhật không hợp lệ.');
-=======
-            if ($recordType === 'cart') {
-                $updated = updateAdminStoreCartStatus($recordId, $status);
-                $adminNotice = $updated ? 'Đã cập nhật trạng thái giỏ hàng.' : 'Không tìm thấy giỏ hàng có thể cập nhật.';
-            } elseif ($recordType === 'order') {
-                $updated = updateAdminStoreOrderStatus($recordId, $status);
-                $adminNotice = $updated ? 'Đã cập nhật trạng thái đơn hàng.' : 'Không tìm thấy đơn hàng.';
-            } else {
-                throw new InvalidArgumentException('Loại dữ liệu cần cập nhật không hợp lệ.');
             }
         } catch (InvalidArgumentException $error) {
             $adminError = $error->getMessage();
->>>>>>> Stashed changes
         }
-    }
 }
 
 $search = trim((string) ($_GET['q'] ?? ''));

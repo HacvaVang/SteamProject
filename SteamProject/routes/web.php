@@ -200,6 +200,7 @@ $router->post('/register', [$authController, 'register']);
 $router->get('/user', [$authController, 'profile']);
 $router->post('/user', [$authController, 'updateProfile']);
 $router->post('/logout', [$authController, 'logout']);
+$router->post('/logout', [$authController, 'logout']);
 
 $router->post('/mode', static function (): void {
     $targetMode = (string) ($_POST['switch_mode'] ?? '');

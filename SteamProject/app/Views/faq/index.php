@@ -26,7 +26,7 @@ ob_start();
 <div class="support-page">
 
     <p class="breadcrumb">
-        <a href="/app/Views/home/index.php">Home</a> &gt; Support &gt; FAQ
+        <a href="/">Home</a> &gt; Support &gt; FAQ
     </p>
     <h1 class="support-title">Frequently Asked Questions</h1>
 

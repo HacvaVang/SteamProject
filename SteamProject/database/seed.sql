@@ -1,5 +1,7 @@
 -- MariaDB / XAMPP seed data for the game_store database.
 -- MySQL/MariaDB sample seed for game_store.
+-- Import AFTER schema.sql:   mysql -u root game_store < seed.sql
+-- Existing databases need migration_support_content.sql before this seed file.
 -- Import AFTER schema.sql:   mysql -u root -p game_store < database/seed.sql
 -- This file seeds catalog/editorial data, not user accounts.
 -- Seed editorial articles only when an active account already exists.
@@ -75,6 +77,30 @@ INSERT INTO news (news_id, name, duration, date_start, date_end) VALUES (91, 'Ho
 INSERT IGNORE INTO game_news (game_id, news_id, pct_discounted) VALUES (9, 91, 0.00);
 INSERT INTO news (news_id, name, duration, date_start, date_end) VALUES (92, 'Patch Version 1.0.30000 Now Live', 7, '2026-03-16 03:24:05', NULL) ON DUPLICATE KEY UPDATE name=VALUES(name), duration=VALUES(duration), date_start=VALUES(date_start), date_end=VALUES(date_end);
 INSERT IGNORE INTO game_news (game_id, news_id, pct_discounted) VALUES (9, 92, 0.00);
+
+-- FAQ support articles and moderated community Q&A examples.
+-- Fixed IDs and upserts keep these starter records repeatable on re-import.
+INSERT INTO faq_articles (id, title, category, body_json, updated_at) VALUES
+(1, 'How to request a refund', 'Purchases & Refunds', '[{"p":"You can request a refund for eligible purchases from your account purchase history."},{"h":"Before you submit a request"},{"ul":["Open the purchase details from your account.","Choose the refund option and select a reason.","Submit the request and check your email for updates."]},{"p":"Refund eligibility depends on the purchase and playtime. Check the store policy for the latest details."}]', '2026-11-20 12:00:00'),
+(2, 'I forgot my account name or password', 'Account', '[{"p":"Use the account recovery option on the sign-in page to find your account or reset your password."},{"ol":["Choose the account recovery link.","Enter the email address or phone number linked to the account.","Follow the verification steps in the message you receive."]}]', '2026-11-18 12:00:00'),
+(3, 'Why is my game download slow?', 'Steam Client', '[{"p":"Download speed can be affected by other network activity, your selected download region, or local storage performance."},{"h":"Things to try"},{"ul":["Pause other downloads and streaming.","Choose a nearby download region in Settings.","Restart the client and your router."]}]', '2026-11-16 12:00:00'),
+(4, 'How do I report abusive content?', 'Community', '[{"p":"Use the Report option on the post or comment and choose the reason that best describes the issue. A moderator will review the report."}]', '2026-11-14 12:00:00')
+ON DUPLICATE KEY UPDATE title=VALUES(title), category=VALUES(category), body_json=VALUES(body_json), updated_at=VALUES(updated_at);
+
+INSERT INTO qa_questions (id, title, body, author, created_at, views, votes, tags_json, status) VALUES
+(1, 'Game crashes on launch after the latest update', 'Since the latest patch the game closes right after the logo screen. I already restarted my PC. What should I try next?', 'safe_user', '2026-11-18 10:00:00', 312, 14, '["crash","windows"]', 'approved'),
+(2, 'How do I import custom charts into the song list?', 'I exported a chart from the editor, but it does not show up in the song list. Is there another step?', 'unkindled1', '2026-11-21 09:30:00', 98, 6, '["modding","charts"]', 'approved'),
+(3, 'Can I request a refund after playing for three hours?', 'I bought a game last week and played about three hours. Can I still submit a refund request?', 'gabe_fan', '2026-11-15 16:45:00', 540, 9, '["refund","purchases"]', 'approved'),
+(4, 'What settings help reduce stuttering?', 'I get short freezes when entering a new area. Which settings should I check first?', 'new_user', '2026-11-24 08:15:00', 0, 0, '["performance","settings"]', 'pending')
+ON DUPLICATE KEY UPDATE title=VALUES(title), body=VALUES(body), author=VALUES(author), created_at=VALUES(created_at), views=VALUES(views), votes=VALUES(votes), tags_json=VALUES(tags_json), status=VALUES(status);
+
+INSERT INTO qa_answers (id, question_id, body, author, created_at, votes, accepted, status) VALUES
+(1, 1, 'Verify the game files from the game Properties window, then restart the client. That fixed the same crash for me.', 'pixel_pete', '2026-11-19 11:00:00', 22, 1, 'approved'),
+(2, 1, 'Try updating your graphics driver as well. The latest patch may require a newer version.', 'modder99', '2026-11-20 13:00:00', 5, 0, 'approved'),
+(3, 2, 'Check that the exported chart is in the custom charts folder the game reads, then restart the game so it rescans the folder.', 'saigon_gamer', '2026-11-22 09:00:00', 4, 0, 'approved'),
+(4, 3, 'You can still submit a request and explain the situation. The store will review it against the current refund policy.', 'helpful_player', '2026-11-16 17:10:00', 11, 0, 'approved'),
+(5, 1, 'You can also use the client option to repair the installation, then restart the game.', 'helper_new', '2026-11-21 12:00:00', 0, 0, 'pending')
+ON DUPLICATE KEY UPDATE question_id=VALUES(question_id), body=VALUES(body), author=VALUES(author), created_at=VALUES(created_at), votes=VALUES(votes), accepted=VALUES(accepted), status=VALUES(status);
 
 -- Editorial articles (what /admin/news manages and /news displays)
 INSERT INTO product_news (game_id, category_id, author_id, title, slug, excerpt, content, status, published_at, meta_title, meta_description, keywords)

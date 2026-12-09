@@ -35,7 +35,7 @@ ob_start();
 <div class="support-page">
 
     <p class="breadcrumb">
-        <a href="/app/Views/home/index.php">Home</a> &gt; Support &gt; Community Q&amp;A
+        <a href="/">Home</a> &gt; Support &gt; Community Q&amp;A
     </p>
     <h1 class="support-title">Community Q&amp;A</h1>
 
