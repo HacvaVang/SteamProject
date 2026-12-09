@@ -25,7 +25,6 @@ $routeNames = [
     '/news' => 'news',
     '/news/detail' => 'news_detail',
     '/about' => 'about',
-    '/forums' => 'forums',
     '/faq' => 'faq',
     '/user' => 'user',
     '/admin/qa' => 'admin_qa',
@@ -34,9 +33,17 @@ $routeNames = [
     '/admin' => 'admin'
 ];
 $currRoute = $routeNames[$requestPath] ?? 'home';
+$scripts = is_array($scripts ?? null) ? $scripts : [];
 if (in_array($currRoute, ['products', 'product', 'cart'], true)) {
     $scripts[] = '/public/assets/js/store-cookie-api.js';
 }
+$navbarScript = '/public/assets/js/navbar.js';
+$navbarScriptFile = dirname(__DIR__, 3) . '/public/assets/js/navbar.js';
+if (is_file($navbarScriptFile)) {
+    $navbarScript .= '?v=' . (string) filemtime($navbarScriptFile);
+}
+$scripts[] = $navbarScript;
+$scripts = array_values(array_unique($scripts));
 
 $isActive = static function (string $route) use ($currRoute): bool {
     return $currRoute === $route;
@@ -80,9 +87,6 @@ $safeCurrRoute = htmlspecialchars($currRoute, ENT_QUOTES, 'UTF-8');
     <?php foreach ($styles ?? [] as $css): ?>
         <link rel="stylesheet" href="<?= htmlspecialchars($css) ?>">
     <?php endforeach; ?>
-    
-    
-    <script src="/public/assets/js/navbar.js"></script>
 </head>
 <body>
   <?php require __DIR__ . '/header.php'; ?>

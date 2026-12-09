@@ -8,6 +8,9 @@ This is a fresh MySQL 8 database foundation for the full game-store/community ap
 - `database/db_connect.php` — PDO connection helper used by PHP (`getAppDatabaseConnection()`).
 - `database/migration_support_content.sql` — adds the FAQ and Q&A tables to an existing database.
 - `database/.env.example` — environment-variable template. Copy values into your web server's environment; do not expose real credentials in source control.
+- `schema.sql` — creates the database and all tables, keys, relationships, checks and starter roles/news categories.
+- `db_connect.php` — PDO connection helper used by PHP (`getAppDatabaseConnection()`).
+- `.env.example` — environment-variable template. Copy values into your web server's environment; do not expose real credentials in source control.
 
 ## Create the database
 
@@ -21,7 +24,7 @@ This is a fresh MySQL 8 database foundation for the full game-store/community ap
 
    The script creates and selects the `game_store` database itself.
 4. Configure `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` in the PHP runtime environment.
-5. The catalog and commerce helpers load `database/game_store_database/database/db_connect.php` and call `getAppDatabaseConnection()`.
+5. The catalog and commerce helpers load `database/db_connect.php` and call `getAppDatabaseConnection()`.
 
 For an existing `game_store` database, apply `database/migration_support_content.sql` once to add `faq_articles`, `qa_questions`, and `qa_answers` without recreating the database.
 

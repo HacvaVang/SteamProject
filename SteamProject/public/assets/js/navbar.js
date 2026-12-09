@@ -5,11 +5,17 @@ document.addEventListener('DOMContentLoaded', function () {
     return;
   }
 
+  menu.querySelectorAll('li').forEach(function (item) {
+    if (!item.classList.contains('navbar-cart') &&
+        !item.classList.contains('navbar-user')) {
+      item.remove();
+    }
+  });
+
   const pages = [
     ['home', '/', 'Home'],
     ['products', '/products', 'Store'],
     ['about', '/about', 'About'],
-    ['forums', '/forums', 'Forums'],
     ['faq', '/faq', 'FAQs'],
     ['qa', '/qa', 'Discussions'],
     ['contact', '/contact', 'Support']
@@ -36,5 +42,5 @@ document.addEventListener('DOMContentLoaded', function () {
     items.appendChild(item);
   });
 
-  menu.prepend(items);
+  menu.insertBefore(items, menu.querySelector('.navbar-cart, .navbar-user'));
 });

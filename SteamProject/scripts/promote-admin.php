@@ -10,7 +10,7 @@ if ($argc !== 2 || trim($argv[1]) === '') {
     exit(2);
 }
 
-require_once dirname(__DIR__) . '/database/game_store_database/database/db_connect.php';
+require_once dirname(__DIR__) . '/database/db_connect.php';
 
 try {
     $database = getAppDatabaseConnection();

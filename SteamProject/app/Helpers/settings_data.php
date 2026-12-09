@@ -7,7 +7,7 @@ function siteContentDatabase(): ?PDO
     static $checked = false, $db = null;
     if ($checked) { return $db; }
     $checked = true;
-    $connectionFile = dirname(__DIR__, 2) . '/database/game_store_database/database/db_connect.php';
+    $connectionFile = dirname(__DIR__, 2) . '/database/db_connect.php';
     if (!is_file($connectionFile)) { return null; }
     require_once $connectionFile;
     if (!function_exists('getAppDatabaseConnection')) { return null; }
