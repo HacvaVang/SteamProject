@@ -1,5 +1,6 @@
 
 <?php
+require_once __DIR__ . '/../../Helpers/settings_data.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -65,6 +66,7 @@ $safeCurrRoute = htmlspecialchars($currRoute, ENT_QUOTES, 'UTF-8');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="<?= e(getSettings()['intro']) ?>">
     <meta name="csrf-token" content="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
     <title><?= htmlspecialchars($pageTitle ?? 'SteamProject') ?></title>
 
@@ -135,7 +137,7 @@ $safeCurrRoute = htmlspecialchars($currRoute, ENT_QUOTES, 'UTF-8');
     </nav>
   </div>
   <?php endif; ?>
-  <?php include_once __DIR__ . '/footer.html'; ?>
+  <?php include_once __DIR__ . '/footer.php'; ?>
 
   <?php foreach ($scripts ?? [] as $js): ?>
     <script src="<?= htmlspecialchars($js, ENT_QUOTES, 'UTF-8') ?>" defer></script>

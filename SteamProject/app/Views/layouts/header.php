@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__ . '/../../Helpers/settings_data.php';
+$headerSettings = getSettings();
+
 $requestPath = rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/') ?: '/';
 if (strpos($requestPath, '/public/') === 0) {
   $requestPath = substr($requestPath, strlen('/public'));
@@ -33,7 +36,7 @@ $isActive = static function (string $route) use ($currRoute): bool {
     <!-- Steam Logo -->
     <div class="navbar-brand">
       <a href="/">
-        <img src="<?= ASSET_URL ?>/assets/images/utils/logo_steam.svg" alt="Steam Logo" class="navbar-logo">
+        <img src="<?= e($headerSettings['logo']) ?>" alt="<?= e($headerSettings['site_name']) ?>" class="navbar-logo">
       </a>
     </div>
 
