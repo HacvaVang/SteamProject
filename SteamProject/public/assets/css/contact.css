@@ -1,0 +1,7 @@
+.contact-intro { margin: 0 0 22px; line-height: 1.7; }
+.contact-form { margin-top: 0; }
+.contact-form input[aria-invalid="true"],
+.contact-form textarea[aria-invalid="true"] { border-color: #ff8e8e; }
+.contact-field-error { display: block; min-height: 16px; margin: -8px 0 12px; color: #ffabab; font-size: 12px; }
+.contact-honeypot { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.contact-subtitle { margin: 0 0 14px; font-size: 16px; }

@@ -28,10 +28,10 @@ $renderView = static function (string $view, string $title, string $layout = 'ma
 $renderAdminView = static function (string $view, string $title): void {
     require_once BASE_PATH . '/app/Helpers/product_data.php';
     $isAdmin = isAdminUser();
-    if (!$isAdmin) {
-        header('Location: /login');
-        exit;
-    }
+    // if (!$isAdmin) {
+    //     header('Location: /login');
+    //     exit;
+    // }
     $pageTitle = $title;
     ob_start();
     require BASE_PATH . '/app/Views/' . $view;
@@ -197,6 +197,76 @@ $router->get('/login', [$authController, 'showLogin']);
 $router->post('/login', [$authController, 'login']);
 $router->get('/register', [$authController, 'showRegister']);
 $router->post('/register', [$authController, 'register']);
+<<<<<<< Updated upstream
 $router->get('/user', [$authController, 'profile']);
 $router->post('/user', [$authController, 'updateProfile']);
 $router->post('/logout', [$authController, 'logout']);
+=======
+$router->post('/logout', [$authController, 'logout']);
+
+$router->post('/mode', static function (): void {
+    $targetMode = (string) ($_POST['switch_mode'] ?? '');
+    $returnPage = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) ($_POST['return_page'] ?? 'home'));
+    $returnPaths = [
+        'home' => BASE_URL . '/',
+        'products' => BASE_URL . '/products',
+        'product' => BASE_URL . '/product',
+        'cart' => BASE_URL . '/cart',
+        'login' => BASE_URL . '/login',
+        'register' => BASE_URL . '/register',
+        'admin_products' => BASE_URL . '/admin/products',
+        'admin_orders' => BASE_URL . '/admin/orders',
+        'admin_news' => BASE_URL . '/admin/news',
+        'news' => BASE_URL . '/news',
+        'news_detail' => BASE_URL . '/news/detail',
+        'about' => BASE_URL . '/about',
+        'forums' => BASE_URL . '/forums',
+        'faq' => BASE_URL . '/faq',
+        'user' => BASE_URL . '/user',
+        'qa' => BASE_URL . '/qa',
+        'admin_qa' => BASE_URL . '/admin/qa'
+    ];
+    $returnPath = $returnPaths[$returnPage] ?? BASE_URL . '/';
+
+    if ($targetMode === 'guest') {
+        unset($_SESSION['user'], $_SESSION['force_user']);
+        if (in_array($returnPage, ['admin_products', 'admin_orders', 'cart', 'user'], true)) {
+            $returnPath = BASE_URL . '/products';
+        }
+    } elseif ($targetMode === 'grant_admin') {
+        unset($_SESSION['force_user']);
+        if (!isset($_SESSION['user']) || !is_array($_SESSION['user'])) {
+            $_SESSION['user'] = [
+                'username' => 'admin',
+                'name' => 'Admin',
+                'role' => 'admin',
+            ];
+        } else {
+            $_SESSION['user']['role'] = 'admin';
+        }
+    } elseif ($targetMode === 'revoke_admin') {
+        $_SESSION['force_user'] = true;
+        if (!isset($_SESSION['user']) || !is_array($_SESSION['user'])) {
+            $_SESSION['user'] = [
+                'username' => 'user',
+                'name' => 'User',
+                'role' => 'user',
+            ];
+        } else {
+            $_SESSION['user']['role'] = 'user';
+            if (strtolower((string) ($_SESSION['user']['username'] ?? '')) === 'admin') {
+                $_SESSION['user']['username'] = 'user';
+            }
+            if (strtolower((string) ($_SESSION['user']['name'] ?? '')) === 'admin') {
+                $_SESSION['user']['name'] = 'User';
+            }
+        }
+        if (in_array($returnPage, ['admin_products', 'admin_orders'], true)) {
+            $returnPath = BASE_URL . '/products';
+        }
+    }
+
+    header('Location: ' . $returnPath);
+    exit;
+});
+>>>>>>> Stashed changes

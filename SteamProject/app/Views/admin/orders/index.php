@@ -9,22 +9,33 @@ $styles = [
 $scripts = ['/public/assets/js/catalog-search.js'];
 $sessionUser = $currentUser ?? ($_SESSION['user'] ?? null);
 $isAdmin = isAdminUser($sessionUser);
+$databaseFreePreview = (string) ($_GET['export_demo'] ?? '') === '1';
 $adminNotice = '';
 $adminError = '';
 $tab = (string) ($_GET['tab'] ?? $_POST['tab'] ?? 'carts');
 $tab = in_array($tab, ['carts', 'orders'], true) ? $tab : 'carts';
 
 if ($isAdmin && $_SERVER['REQUEST_METHOD'] === 'POST') {
+<<<<<<< Updated upstream
     $recordType = (string) ($_POST['record_type'] ?? '');
     $recordAction = (string) ($_POST['record_action'] ?? 'update');
     $recordId = filter_var($_POST['record_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     $status = (string) ($_POST['status'] ?? '');
+=======
+    if ($databaseFreePreview) {
+        $adminError = 'Không thể cập nhật đơn hàng trong chế độ xem trước không có database.';
+    } else {
+        $recordType = (string) ($_POST['record_type'] ?? '');
+        $recordId = filter_var($_POST['record_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $status = (string) ($_POST['status'] ?? '');
+>>>>>>> Stashed changes
 
-    try {
-        if ($recordId === false) {
-            throw new InvalidArgumentException('Mã giỏ hàng hoặc đơn hàng không hợp lệ.');
-        }
+        try {
+            if ($recordId === false) {
+                throw new InvalidArgumentException('Mã giỏ hàng hoặc đơn hàng không hợp lệ.');
+            }
 
+<<<<<<< Updated upstream
         if ($recordType === 'cart') {
             if ($recordAction === 'delete') {
                 $updated = deleteAdminStoreCart($recordId);
@@ -43,9 +54,20 @@ if ($isAdmin && $_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         } else {
             throw new InvalidArgumentException('Loại dữ liệu cần cập nhật không hợp lệ.');
+=======
+            if ($recordType === 'cart') {
+                $updated = updateAdminStoreCartStatus($recordId, $status);
+                $adminNotice = $updated ? 'Đã cập nhật trạng thái giỏ hàng.' : 'Không tìm thấy giỏ hàng có thể cập nhật.';
+            } elseif ($recordType === 'order') {
+                $updated = updateAdminStoreOrderStatus($recordId, $status);
+                $adminNotice = $updated ? 'Đã cập nhật trạng thái đơn hàng.' : 'Không tìm thấy đơn hàng.';
+            } else {
+                throw new InvalidArgumentException('Loại dữ liệu cần cập nhật không hợp lệ.');
+            }
+        } catch (InvalidArgumentException $error) {
+            $adminError = $error->getMessage();
+>>>>>>> Stashed changes
         }
-    } catch (InvalidArgumentException $error) {
-        $adminError = $error->getMessage();
     }
 }
 
@@ -64,12 +86,12 @@ $orderStatuses = [
     'cancelled' => 'Đã hủy',
 ];
 
-$allCarts = $isAdmin ? getAdminStoreCarts() : [];
-$allOrders = $isAdmin ? getAdminStoreOrders() : [];
-$carts = $isAdmin && $tab === 'carts'
+$allCarts = $isAdmin && !$databaseFreePreview ? getAdminStoreCarts() : [];
+$allOrders = $isAdmin && !$databaseFreePreview ? getAdminStoreOrders() : [];
+$carts = $isAdmin && !$databaseFreePreview && $tab === 'carts'
     ? getAdminStoreCarts($search, $statusFilter)
     : [];
-$orders = $isAdmin && $tab === 'orders'
+$orders = $isAdmin && !$databaseFreePreview && $tab === 'orders'
     ? getAdminStoreOrders($search, $statusFilter)
     : [];
 $activeCartCount = count(array_filter($allCarts, static fn(array $cart): bool => $cart['status'] === 'active'));
@@ -104,6 +126,9 @@ $adminActionsHtml = ob_get_clean();
         <?php endif; ?>
         <?php if ($adminError !== ''): ?>
           <div class="adminAlertError" role="alert"><?= htmlspecialchars($adminError, ENT_QUOTES, 'UTF-8') ?></div>
+        <?php endif; ?>
+        <?php if ($databaseFreePreview): ?>
+          <p class="mb-4" role="status">Chế độ xem trước: không kết nối database; danh sách để trống và không thể cập nhật dữ liệu.</p>
         <?php endif; ?>
 
         <section class="adminStats" aria-label="Thống kê giao dịch">
