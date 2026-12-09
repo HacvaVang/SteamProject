@@ -1,52 +1,36 @@
 <?php
-/* Upload ảnh lên server (không dùng link ảnh ngoài).
-   Trả về đường dẫn web nếu thành công, '' nếu không có file hoặc lỗi (lỗi ghi vào $error). */
+/** Server-side local image uploads; compatible with main branch's uploadImage(). */
 function uploadImage(array $file, string $folder, string &$error): string
 {
-    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
-        return '';
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) { return ''; }
+    if (($file['error'] ?? null) !== UPLOAD_ERR_OK || !is_uploaded_file((string) ($file['tmp_name'] ?? ''))) {
+        $error = 'Tải ảnh lên không thành công.'; return '';
     }
-    if ($file['error'] !== UPLOAD_ERR_OK) {
-        $error = 'Upload ảnh bị lỗi, vui lòng thử lại.';
-        return '';
+    if (($file['size'] ?? 0) <= 0 || $file['size'] > 2 * 1024 * 1024) {
+        $error = 'Dung lượng ảnh phải từ 1 byte đến 2MB.'; return '';
     }
-    if ($file['size'] > 2 * 1024 * 1024) {
-        $error = 'Ảnh tối đa 2MB.';
-        return '';
-    }
-
-    // Kiểm tra loại file thật bằng nội dung, không tin tên file
+    if (!preg_match('/^[a-z0-9_-]+$/', $folder)) { $error = 'Thư mục upload không hợp lệ.'; return ''; }
     $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
-    $finfo   = new finfo(FILEINFO_MIME_TYPE);
-    $mime    = $finfo->file($file['tmp_name']);
-    if (!isset($allowed[$mime])) {
-        $error = 'Ảnh phải là JPG, PNG, GIF hoặc WEBP.';
-        return '';
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+    $info = @getimagesize($file['tmp_name']);
+    if (!$info || !isset($allowed[$mime]) || $info[0] > 6000 || $info[1] > 6000) {
+        $error = 'Ảnh phải là JPG, PNG, GIF hoặc WEBP, kích thước tối đa 6000px.'; return '';
     }
-
-    $dir = dirname(__DIR__, 2) . '/public/uploads/' . $folder;
-    if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
-        $error = 'Không tạo được thư mục upload.';
-        return '';
+    $directory = dirname(__DIR__, 2) . '/public/uploads/' . $folder;
+    if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
+        $error = 'Không tạo được thư mục ảnh.'; return '';
     }
-
-    $name = bin2hex(random_bytes(8)) . '.' . $allowed[$mime];   // đặt tên ngẫu nhiên
-    if (!move_uploaded_file($file['tmp_name'], $dir . '/' . $name)) {
-        $error = 'Không lưu được ảnh.';
-        return '';
+    $name = bin2hex(random_bytes(16)) . '.' . $allowed[$mime];
+    if (!move_uploaded_file($file['tmp_name'], $directory . '/' . $name)) {
+        $error = 'Không lưu được ảnh lên máy chủ.'; return '';
     }
+    @chmod($directory . '/' . $name, 0644);
     return '/public/uploads/' . $folder . '/' . $name;
 }
-
-// Xoá ảnh cũ (chỉ xoá ảnh nằm trong uploads/site)
 function deleteUploadedImage(string $webPath): void
 {
     $prefix = '/public/uploads/site/';
-    if (strpos($webPath, $prefix) !== 0) {
-        return;
-    }
-    $full = dirname(__DIR__, 2) . $prefix . basename($webPath);
-    if (is_file($full)) {
-        unlink($full);
-    }
+    if (strpos($webPath, $prefix) !== 0 || basename($webPath) !== substr($webPath, strlen($prefix))) { return; }
+    $file = dirname(__DIR__, 2) . '/public/uploads/site/' . basename($webPath);
+    if (is_file($file)) { @unlink($file); }
 }
