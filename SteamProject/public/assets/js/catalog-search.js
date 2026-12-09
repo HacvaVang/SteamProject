@@ -1,6 +1,53 @@
 (() => {
   'use strict';
 
+  function initTagFilterToggles() {
+    document.querySelectorAll('[data-tag-filter]').forEach((filter) => {
+      const options = filter.querySelector('[data-tag-options]');
+      const toggle = filter.querySelector('[data-tag-toggle]');
+      const chips = Array.from(options?.querySelectorAll('[data-tag-chip]') || []);
+      if (!options || !toggle || chips.length === 0) return;
+
+      let expanded = false;
+      const collapsedRows = 2;
+
+      const update = () => {
+        chips.forEach((chip) => {
+          chip.hidden = false;
+        });
+
+        const chipRows = chips.map((chip) => ({
+          chip,
+          top: Math.round(chip.getBoundingClientRect().top),
+        }));
+        const rowTops = [...new Set(chipRows.map(({ top }) => top))].sort((a, b) => a - b);
+        if (rowTops.length <= collapsedRows) {
+          expanded = false;
+          toggle.hidden = true;
+          toggle.setAttribute('aria-expanded', 'false');
+          return;
+        }
+
+        toggle.hidden = false;
+        toggle.setAttribute('aria-expanded', String(expanded));
+        toggle.textContent = expanded ? 'Thu gọn tag' : 'Mở rộng tag';
+        if (!expanded) {
+          const visibleRows = new Set(rowTops.slice(0, collapsedRows));
+          chipRows.forEach(({ chip, top }) => {
+            chip.hidden = !visibleRows.has(top);
+          });
+        }
+      };
+
+      toggle.addEventListener('click', () => {
+        expanded = !expanded;
+        update();
+      });
+      window.addEventListener('resize', update);
+      update();
+    });
+  }
+
   function initCatalogLists() {
     document.querySelectorAll('[data-catalog-list]').forEach((list) => {
       const section = list.closest('.catalogSection');
@@ -58,6 +105,7 @@
       const filterRows = () => {
         const tokens = normalize(input?.value.trim() || '').split(/\s+/).filter(Boolean);
         matchingRows = rows.filter((row) => {
+          if (row.dataset.tagMatch === '0') return false;
           const text = normalize(row.getAttribute('data-search') || row.textContent || '');
           return tokens.every((token) => text.includes(token));
         });
@@ -87,5 +135,8 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', initCatalogLists);
+  document.addEventListener('DOMContentLoaded', () => {
+    initTagFilterToggles();
+    initCatalogLists();
+  });
 })();

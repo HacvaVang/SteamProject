@@ -15,12 +15,12 @@ $topItems = array_slice(array_reverse($products), 0, 5);
 
 // Danh mục (tĩnh)
 $categories = [
-    ['name' => 'Hành động',  'tag' => 'action'],
-    ['name' => 'Nhịp điệu',  'tag' => 'rhythm'],
-    ['name' => 'Chiến thuật', 'tag' => 'strategy'],
-    ['name' => 'Indie',      'tag' => 'indie'],
-    ['name' => 'Co-op',      'tag' => 'coop'],
-    ['name' => 'Nhập vai',   'tag' => 'rpg'],
+    ['name' => 'Hành động',  'tag' => 'Hành động'],
+    ['name' => 'Phiêu lưu',  'tag' => 'Phiêu lưu'],
+    ['name' => 'Chiến thuật', 'tag' => 'Chiến thuật'],
+    ['name' => 'Indie',      'tag' => 'Indie'],
+    ['name' => 'Chơi miễn phí', 'tag' => 'Chơi miễn phí'],
+    ['name' => 'Nhập vai',   'tag' => 'Nhập vai (RPG)'],
 ];
 
 // Hàm nhỏ để lấy giá và ảnh cho gọn
@@ -91,7 +91,7 @@ function homeImage($item)
         <h2 class="home-title">Duyệt theo danh mục</h2>
         <div class="cat-grid">
             <?php foreach ($categories as $cat): ?>
-                <a class="cat-box" href="/products?q=<?= urlencode($cat['tag']) ?>"><?= e($cat['name']) ?></a>
+                <a class="cat-box" href="/products?tag=<?= urlencode($cat['tag']) ?>"><?= e($cat['name']) ?></a>
             <?php endforeach; ?>
         </div>
     </section>

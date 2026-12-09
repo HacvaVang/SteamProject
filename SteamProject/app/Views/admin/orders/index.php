@@ -16,6 +16,7 @@ $tab = in_array($tab, ['carts', 'orders'], true) ? $tab : 'carts';
 
 if ($isAdmin && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $recordType = (string) ($_POST['record_type'] ?? '');
+    $recordAction = (string) ($_POST['record_action'] ?? 'update');
     $recordId = filter_var($_POST['record_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     $status = (string) ($_POST['status'] ?? '');
 
@@ -25,11 +26,21 @@ if ($isAdmin && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($recordType === 'cart') {
-            $updated = updateAdminStoreCartStatus($recordId, $status);
-            $adminNotice = $updated ? 'Đã cập nhật trạng thái giỏ hàng.' : 'Không tìm thấy giỏ hàng có thể cập nhật.';
+            if ($recordAction === 'delete') {
+                $updated = deleteAdminStoreCart($recordId);
+                $adminNotice = $updated ? 'Đã xóa giỏ hàng.' : 'Không tìm thấy giỏ hàng.';
+            } else {
+                $updated = updateAdminStoreCartStatus($recordId, $status);
+                $adminNotice = $updated ? 'Đã cập nhật trạng thái giỏ hàng.' : 'Không tìm thấy giỏ hàng có thể cập nhật.';
+            }
         } elseif ($recordType === 'order') {
-            $updated = updateAdminStoreOrderStatus($recordId, $status);
-            $adminNotice = $updated ? 'Đã cập nhật trạng thái đơn hàng.' : 'Không tìm thấy đơn hàng.';
+            if ($recordAction === 'delete') {
+                $updated = deleteAdminStoreOrder($recordId);
+                $adminNotice = $updated ? 'Đã xóa đơn hàng.' : 'Không tìm thấy đơn hàng.';
+            } else {
+                $updated = updateAdminStoreOrderStatus($recordId, $status);
+                $adminNotice = $updated ? 'Đã cập nhật trạng thái đơn hàng.' : 'Không tìm thấy đơn hàng.';
+            }
         } else {
             throw new InvalidArgumentException('Loại dữ liệu cần cập nhật không hợp lệ.');
         }
@@ -216,10 +227,25 @@ $adminActionsHtml = ob_get_clean();
                         <td>
                           <?php if ($cart['status'] === 'converted'): ?>
                             <a class="adminButton adminButtonSmall adminButtonSecondary" href="/admin/orders?tab=orders&amp;q=<?= (int) $cart['converted_order_id'] ?>">Đơn #<?= (int) $cart['converted_order_id'] ?></a>
+                            <form method="POST" action="/admin/orders" class="adminStatusForm">
+                              <input type="hidden" name="tab" value="carts">
+                              <input type="hidden" name="record_type" value="cart">
+                              <input type="hidden" name="record_action" value="delete">
+                              <input type="hidden" name="record_id" value="<?= $cartId ?>">
+                              <button type="submit" class="adminButton adminButtonSmall adminButtonDanger" onclick="return confirm('Xóa giỏ hàng demo này?');">Xóa</button>
+                            </form>
                           <?php else: ?>
                             <form method="POST" action="/admin/orders" class="adminStatusForm">
                               <input type="hidden" name="tab" value="carts">
                               <input type="hidden" name="record_type" value="cart">
+                              <input type="hidden" name="record_action" value="delete">
+                              <input type="hidden" name="record_id" value="<?= $cartId ?>">
+                              <button type="submit" class="adminButton adminButtonSmall adminButtonDanger" onclick="return confirm('Xóa giỏ hàng demo này?');">Xóa</button>
+                            </form>
+                            <form method="POST" action="/admin/orders" class="adminStatusForm">
+                              <input type="hidden" name="tab" value="carts">
+                              <input type="hidden" name="record_type" value="cart">
+                              <input type="hidden" name="record_action" value="update">
                               <input type="hidden" name="record_id" value="<?= $cartId ?>">
                               <select name="status" aria-label="Trạng thái giỏ hàng #<?= $cartId ?>">
                                 <?php foreach (['active', 'abandoned'] as $statusValue): ?>
@@ -297,6 +323,14 @@ $adminActionsHtml = ob_get_clean();
                           <form method="POST" action="/admin/orders" class="adminStatusForm">
                             <input type="hidden" name="tab" value="orders">
                             <input type="hidden" name="record_type" value="order">
+                            <input type="hidden" name="record_action" value="delete">
+                            <input type="hidden" name="record_id" value="<?= $orderId ?>">
+                            <button type="submit" class="adminButton adminButtonSmall adminButtonDanger" onclick="return confirm('Xóa đơn hàng này?');">Xóa</button>
+                          </form>
+                          <form method="POST" action="/admin/orders" class="adminStatusForm">
+                            <input type="hidden" name="tab" value="orders">
+                            <input type="hidden" name="record_type" value="order">
+                            <input type="hidden" name="record_action" value="update">
                             <input type="hidden" name="record_id" value="<?= $orderId ?>">
                             <select name="status" aria-label="Trạng thái đơn hàng #<?= $orderId ?>">
                               <?php foreach ($orderStatuses as $statusValue => $statusLabel): ?>

@@ -69,7 +69,7 @@ if ($isAdmin && $_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['switch_m
             }
 
             if (!saveStoreProducts($products)) {
-                $adminError = 'Không thể lưu danh mục sản phẩm vào SQLite.';
+                $adminError = 'Không thể lưu danh mục sản phẩm vào MySQL.';
             }
         }
     } elseif ($action === 'delete') {
@@ -85,7 +85,7 @@ if ($isAdmin && $_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['switch_m
                 if (saveStoreProducts($products)) {
                     $adminNotice = 'Đã xóa sản phẩm #' . $deleteId . '.';
                 } else {
-                    $adminError = 'Không thể cập nhật danh mục SQLite sau khi xóa.';
+                    $adminError = 'Không thể cập nhật danh mục MySQL sau khi xóa.';
                 }
             }
         }

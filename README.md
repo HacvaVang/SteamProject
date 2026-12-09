@@ -14,6 +14,35 @@ Truy cập web tại đường dẫn sau:
 http://localhost:8000
 ````
 
+## Xuất HTML/CSS/JS cho từng trang
+
+Để tạo bộ giao diện tĩnh cho từng trang (phục vụ nộp BTL đợt 1), chạy ở thư mục gốc repository:
+
+```bash
+python3 SteamProject/scripts/export_page_packs.py
+```
+
+Script tự bật PHP server tạm thời trên cổng `8765`, render các trang GET của Store,
+Admin và đăng nhập/đăng ký, rồi lưu mỗi trang cùng CSS/JS và tài nguyên nội bộ
+đang được tham chiếu vào `SteamProject/exports/page-packs/`. Server sẽ tự dừng
+sau khi xuất xong. Để xuất các trang Admin, cần truyền cookie của một phiên Admin
+đã đăng nhập bằng `--session-cookie` hoặc biến môi trường
+`STEAMPROJECT_SESSION_COOKIE` (ví dụ `PHPSESSID=<cookie-value>`); script không tự
+cấp quyền Admin. Không chia sẻ hoặc commit giá trị cookie. Các trang chi tiết dùng
+mẫu `id=1`; nếu dữ liệu hiện tại không có ID này, trang vẫn được xuất với nội dung
+fallback của ứng dụng.
+
+Có thể đổi thư mục xuất hoặc dùng một server đang chạy; hãy đặt
+`STEAMPROJECT_SESSION_COOKIE` trước khi chạy:
+
+```bash
+python3 SteamProject/scripts/export_page_packs.py --output ./page-packs
+python3 SteamProject/scripts/export_page_packs.py --base-url http://localhost:8000
+```
+
+Mở file `index.html` trong thư mục của từng trang để xem. Các thao tác cần backend
+PHP/MySQL (đăng nhập, gửi form, giỏ hàng...) không hoạt động trong bản tĩnh.
+
 ## Tree directory
 ```
 SteamProject/
@@ -220,42 +249,131 @@ Thực hiện chỉnh sửa tại file ***public/index.php*** để tạm thời
 
 Muốn thêm rel của stylesheet thì include ở trong ***layout/main.php***
 
-## SQLite product data
+## MySQL catalog and Steam seeder
 
-The Store and Admin catalog read and write `SteamProject/storage/app.sqlite`
-through PDO SQLite. The app uses `games` for product fields, `game_tags` for
-tags, and the average of `reviews.rating_score` for ratings. The database's
-`discount_check` is a boolean; the UI derives the displayed percentage from
-`base_price` and `final_price`.
-
-For a new database, from the repository root run:
+The Store catalog and cart/order management use the `game_store` MySQL
+database through PDO MySQL. Create the schema and import the checked-in sample
+data from the repository root:
 
 ```bash
 cd SteamProject
-php storage/fetch_steam_seed.php
-sqlite3 storage/app.sqlite < storage/schema.sql
-sqlite3 storage/app.sqlite < storage/seeders.sql
+mysql -u root -p < database/game_store_database/database/schema.sql
+mysql -u root -p game_store < database/game_store_database/database/seed.sql
 ```
 
-The PHP runtime must have `pdo_sqlite` enabled. To use a different database
-file, set `STEAM_PROJECT_SQLITE_PATH` to its absolute path. The Steam seed
-generator fetches Steam data, writes the SQL file, and downloads images; it
-does not execute SQL.
+Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` for PHP.
+The defaults target local MySQL at `127.0.0.1:3306`, database `game_store`,
+user `root`, and an empty password.
+
+The catalog seed does not create login accounts. Register at `/register` after
+the schema is imported. Editorial sample articles are inserted by `seed.sql`
+only when an active account already exists; re-run the seed after registration
+if you want those examples. On an existing database, add the registration
+phone field once with:
+
+```bash
+mysql -u root -p game_store < database/game_store_database/database/migration_user_auth.sql
+```
+
+To grant Admin access, register an account and run this command on the server
+with the application database environment configured:
+
+```bash
+php scripts/promote-admin.php <username>
+```
+
+There is no public Admin-registration or privilege-switch route. Log out and
+back in after changing a role; API scripts can force a fresh login with
+`--reauth`.
+
+To fetch the latest Steam catalog/news data and download game images:
+
+```bash
+php storage/fetch_steam_seed.php
+mysql -u root -p game_store < storage/seeders.sql
+```
+
+The generator writes a repeatable MySQL/MariaDB seeder; it does not execute the
+SQL itself. The application uses `games`, `game_tags`, `reviews`, `news`, and
+`game_news` from this database. MySQL's `store_carts`, `store_cart_items`,
+`store_orders`, and `store_order_items` tables support the existing
+session-based cart and checkout UI.
 
 ## Cart and order management
 
-The cart is synchronized to SQLite so Admin can review carts across browser
-sessions. Until authentication is connected to the database, each cart is
-associated with its PHP session and the displayed customer is the session's
-current name. Checkout creates a pending demo order and snapshots the product
-names and prices; it does not process a real payment.
+The cart is synchronized to MySQL so Admin can review carts across browser
+sessions. Each cart is associated with its PHP session and the displayed
+customer is the session's current name. Checkout creates a pending demo order
+and snapshots the product names and prices; it does not process a real payment.
 
 Cart statuses are `active`, `abandoned`, and `converted`. Checkout changes an
 active cart to `converted`; Admin can mark non-converted carts as active or
 abandoned. Order statuses are `pending`, `processing`, `completed`, and
-`cancelled`. Admin manages both lists at `/admin/orders`. The application
-creates these tables on first use; they are also included in
-`SteamProject/storage/schema.sql` for fresh databases.
+`cancelled`. Admin manages both lists at `/admin/orders`. These tables are
+included in `database/game_store_database/database/schema.sql` and are also
+created on first use for existing MySQL databases.
 
 The Admin catalog and commerce pages (`/admin/products` and `/admin/orders`)
 use a standalone layout separate from the Store header and footer.
+
+## Session-cookie API
+
+The Store product/cart pages and Admin product/cart pages load
+`public/assets/js/store-cookie-api.js`. Its same-origin requests automatically
+send the browser's saved PHP session cookie; cart sync/checkout and Admin CRUD
+use the real application endpoints and MySQL-backed helpers. Account login,
+registration, profile changes, cart writes, and Admin API mutations use CSRF
+tokens. Admin API operations require a database-backed Admin role.
+
+From the browser console on a supported page, the client is available as
+`storeCookieApi`:
+
+```js
+const products = await storeCookieApi.listAdminProducts();
+const created = await storeCookieApi.createProduct({
+  name: "Demo game",
+  base_price: 50000,
+  discount_check: 0,
+  tags: ["Indie"],
+});
+await storeCookieApi.syncCart([{ id: created.products.at(-1).id, qty: 2 }]);
+const order = await storeCookieApi.checkout();
+await storeCookieApi.updateAdminOrder(order.order_id, "processing");
+```
+
+The client also exposes update/delete operations for products and orders, plus
+status/delete operations for Admin carts. Checkout still requires a signed-in
+session, and Admin changes require Admin permissions.
+
+### Persisted API demo scripts
+
+`scripts/api_demo.py` calls the actual PHP APIs and MySQL-backed handlers. It
+keeps a separate PHP session cookie jar per account under
+`~/.cache/steamproject/` (directory mode `700`, cookie file mode `600`), outside
+the repository. When the saved session is no longer authenticated, the script
+calls `POST /api/auth/login` with the session CSRF token and replaces the cookie.
+Passwords are prompted without echo
+unless `DEMO_PASSWORD` is explicitly provided in the environment.
+
+```bash
+cd SteamProject
+export API_BASE_URL=http://127.0.0.1:8000
+export DEMO_USERNAME=my_registered_user
+python3 scripts/api_demo.py product --search "counter strike"
+python3 scripts/api_demo.py cart --game-id 1 --quantity 2
+python3 scripts/api_demo.py order --game-id 1 --quantity 1
+```
+
+To demonstrate Admin writes, set `DEMO_USERNAME` to an account promoted by the
+CLI command above. `admin-product` creates or updates the stable “API Demo
+Product” record; `admin-order` changes the newest order's status and reads it
+back to verify the database change:
+
+```bash
+export DEMO_USERNAME=my_admin_user
+python3 scripts/api_demo.py --reauth admin-product --price 12345
+python3 scripts/api_demo.py admin-order
+```
+
+Each command reports the authenticated account and never prints the cookie
+value. Set `DEMO_COOKIE_FILE` to use a different local cookie-jar location.

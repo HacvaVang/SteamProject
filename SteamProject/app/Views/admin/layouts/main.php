@@ -1,6 +1,7 @@
 <?php
 /* Expects $adminContent and optional page metadata, styles, scripts, and toolbar actions. */
 require_once __DIR__ . '/../../../Helpers/functions.php';
+require_once __DIR__ . '/../../../Helpers/csrf.php';
 
 $adminPage        = $adminPage ?? $activeMenu ?? '';
 $adminCrumb       = $adminCrumb ?? [];
@@ -13,12 +14,16 @@ $styles = is_array($styles ?? null) ? $styles : [];
 $scripts = is_array($scripts ?? null) ? $scripts : [];
 $layoutStyles = array_values(array_unique(array_merge(['/public/assets/css/admin.css'], $styles)));
 $layoutScripts = array_values(array_unique(array_merge(['/public/assets/js/admin.js'], $scripts)));
+if (in_array($adminPage, ['products', 'orders'], true)) {
+    $layoutScripts[] = '/public/assets/js/store-cookie-api.js';
+}
 ?>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
     <title><?= e($pageTitle ?? 'Steam Admin') ?></title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">

@@ -4,7 +4,7 @@ require_once __DIR__ . '/../../Helpers/product_data.php';
 $styles = ['/public/assets/css/product.css'];
 $scripts = ['/public/assets/js/product.js'];
 
-$isLoggedIn = !empty($currentUser ?? ($_SESSION['user'] ?? null));
+$isLoggedIn = currentAuthenticatedUser() !== null;
 $allProducts = getStoreProducts(is_array($products ?? null) ? $products : []);
 $reqId = trim((string) ($_GET['id'] ?? ''));
 $product = is_array($product ?? null) ? $product : findStoreProductById($allProducts, $reqId);
@@ -19,8 +19,7 @@ $product = is_array($product ?? null) ? $product : findStoreProductById($allProd
     <a href="/products" class="detailBackLink">&#8592; Quay lại cửa hàng</a>
     <div class="detailTopActions">
       <?php if ($product): ?>
-        <?php $topId = htmlspecialchars((string) ($product['id'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>
-        <a href="/review?id=<?= $topId ?>" class="detailReviewLink">Đánh giá sản phẩm</a>
+        <a href="/news?game=<?= rawurlencode((string) ($product['id'] ?? '')) ?>" class="detailCommunityLink">Cộng đồng</a>
       <?php endif; ?>
       <a href="/cart" class="detailCartLink">Xem giỏ hàng</a>
     </div>
@@ -70,7 +69,11 @@ $product = is_array($product ?? null) ? $product : findStoreProductById($allProd
         <?php if ($tags !== []): ?>
           <div class="catalogTags" aria-label="Thẻ sản phẩm">
             <?php foreach ($tags as $tag): ?>
-              <span class="productTag"><?= htmlspecialchars((string) $tag, ENT_QUOTES, 'UTF-8') ?></span>
+              <a
+                class="productTag"
+                href="/products?tag=<?= rawurlencode((string) $tag) ?>"
+                aria-label="Tìm game theo tag <?= htmlspecialchars((string) $tag, ENT_QUOTES, 'UTF-8') ?>"
+              ><?= htmlspecialchars((string) $tag, ENT_QUOTES, 'UTF-8') ?></a>
             <?php endforeach; ?>
           </div>
         <?php endif; ?>
@@ -96,7 +99,7 @@ $product = is_array($product ?? null) ? $product : findStoreProductById($allProd
           >
             Thêm vào giỏ hàng
           </button>
-          <a href="/review?id=<?= $id ?>" class="detailReviewBtn">Đánh giá sản phẩm</a>
+          <a href="/news?game=<?= $id ?>&amp;type=Review" class="detailReviewBtn">Đánh giá sản phẩm</a>
           <a href="/cart" class="catalogDetailBtn">Đi tới giỏ hàng</a>
         </div>
       </div>

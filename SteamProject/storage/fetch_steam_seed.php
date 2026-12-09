@@ -149,82 +149,24 @@ function httpGetJson(string $url, bool $forceDoh = true): ?array
 
 function sqlQuote(string $val): string
 {
-    return "'" . str_replace("'", "''", $val) . "'";
+    return "'" . strtr($val, [
+        "\\" => "\\\\",
+        "'" => "''",
+        "\0" => "\\0",
+        "\n" => "\\n",
+        "\r" => "\\r",
+        "\x1a" => "\\Z",
+    ]) . "'";
 }
 
-$adminHash  = password_hash('admin123', PASSWORD_BCRYPT);
-$playerHash = password_hash('player123', PASSWORD_BCRYPT);
-
 $sqlLines = [
-    'PRAGMA foreign_keys = ON;',
-
-    '-- Seed users & wallets mẫu để gắn khóa ngoại',
-
-    "INSERT OR IGNORE INTO users (
-        account_id,
-        user_name,
-        email,
-        password_hash,
-        role,
-        phone_number,
-        country
-    ) VALUES (
-        1,
-        'admin',
-        'admin@steamproject.local',
-        " . sqlQuote($adminHash) . ",
-        'admin',
-        '0900000001',
-        'VN'
-    );",
-
-    "INSERT OR IGNORE INTO users (
-        account_id,
-        user_name,
-        email,
-        password_hash,
-        role,
-        phone_number,
-        country
-    ) VALUES (
-        2,
-        'player1',
-        'player1@steamproject.local',
-        " . sqlQuote($playerHash) . ",
-        'user',
-        '0900000002',
-        'VN'
-    );",
-
-    "INSERT OR IGNORE INTO wallets (
-        wallet_id,
-        account_id,
-        balance,
-        bank_account_activated
-    ) VALUES (
-        1,
-        1,
-        5000000,
-        'yes'
-    );",
-
-    "INSERT OR IGNORE INTO wallets (
-        wallet_id,
-        account_id,
-        balance,
-        bank_account_activated
-    ) VALUES (
-        2,
-        2,
-        1000000,
-        'yes'
-    );",
-
+    '-- Steam catalog data for MySQL/MariaDB.',
+    'SET NAMES utf8mb4;',
+    'USE game_store;',
     '',
 ];
 
 $imgDir = __DIR__ . '/../public/assets/images/products';
-$gameIndex = 0;
 
 foreach ($appIds as $appId) {
     // Gọi từng appid với ép DoH trước, thử cc=vn rồi fallback cc=us
@@ -245,7 +187,6 @@ foreach ($appIds as $appId) {
         continue;
     }
 
-    $gameIndex++;
     $data = $entry['data'];
     $name = (string) ($data['name'] ?? "Game {$appId}");
     $shortDesc = trim(strip_tags((string) ($data['short_description'] ?? '')));
@@ -265,9 +206,9 @@ foreach ($appIds as $appId) {
         $discountCheck = $discountPct > 0 ? 1 : 0;
     }
 
-    $gameId = $gameIndex;
+    $gameId = (int) array_search($appId, $appIds, true) + 1;
     $sqlLines[] = sprintf(
-        "INSERT OR REPLACE INTO games (game_id, steam_app_id, name, description, image_url, base_price, final_price, discount_check, rating) VALUES (%d, %d, %s, %s, %s, %.2f, %.2f, %d, NULL);",
+        "INSERT INTO games (game_id, steam_app_id, name, description, image_url, base_price, final_price, discount_check, is_active) VALUES (%d, %d, %s, %s, %s, %.2f, %.2f, %d, 1) ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description), image_url = VALUES(image_url), base_price = VALUES(base_price), final_price = VALUES(final_price), discount_check = VALUES(discount_check), is_active = 1;",
         $gameId,
         $appId,
         sqlQuote($name),
@@ -287,7 +228,7 @@ foreach ($appIds as $appId) {
             if ($tag !== '' && !isset($seenTags[$tag])) {
                 $seenTags[$tag] = true;
                 $sqlLines[] = sprintf(
-                    "INSERT OR IGNORE INTO game_tags (game_id, tag) VALUES (%d, %s);",
+                    "INSERT IGNORE INTO game_tags (game_id, tag) VALUES (%d, %s);",
                     $gameId,
                     sqlQuote($tag)
                 );
@@ -315,13 +256,13 @@ foreach ($appIds as $appId) {
             $pct = $discountCheck ? (float) $discountPct : 0.0;
 
             $sqlLines[] = sprintf(
-                "INSERT OR REPLACE INTO news (news_id, name, duration, date_start, date_end) VALUES (%d, %s, 7, %s, NULL);",
+                "INSERT INTO news (news_id, name, duration, date_start, date_end) VALUES (%d, %s, 7, %s, NULL) ON DUPLICATE KEY UPDATE name = VALUES(name), duration = VALUES(duration), date_start = VALUES(date_start), date_end = VALUES(date_end);",
                 $newsId,
                 sqlQuote($title),
                 sqlQuote($dateStr)
             );
             $sqlLines[] = sprintf(
-                "INSERT OR IGNORE INTO game_news (game_id, news_id, pct_discounted) VALUES (%d, %d, %.2f);",
+                "INSERT IGNORE INTO game_news (game_id, news_id, pct_discounted) VALUES (%d, %d, %.2f);",
                 $gameId,
                 $newsId,
                 $pct
@@ -345,5 +286,8 @@ foreach ($appIds as $appId) {
 }
 
 $outFile = __DIR__ . '/seeders.sql';
-file_put_contents($outFile, implode(PHP_EOL, $sqlLines) . PHP_EOL);
-echo "Đã tạo {$outFile} thành công.\n";
+if (file_put_contents($outFile, implode(PHP_EOL, $sqlLines) . PHP_EOL) === false) {
+    fwrite(STDERR, "Không thể ghi MySQL seeder: {$outFile}\n");
+    exit(1);
+}
+echo "Đã tạo MySQL seeder {$outFile} thành công.\n";

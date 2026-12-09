@@ -2,6 +2,7 @@
   'use strict';
 
   let cartSyncQueue = Promise.resolve();
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
   function initFeaturedCarousel() {
     const carousels = document.querySelectorAll('[data-carousel]');
@@ -107,7 +108,10 @@
       .then(async () => {
         const response = await fetch(syncUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': csrfToken,
+          },
           body: JSON.stringify({
             items: items.map((item) => ({ id: item.id, qty: item.qty })),
           }),

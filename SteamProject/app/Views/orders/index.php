@@ -8,7 +8,7 @@ $styles = [
 ];
 $scripts = ['/public/assets/js/cart.js'];
 
-$isLoggedIn = !empty($currentUser ?? ($_SESSION['user'] ?? null));
+$isLoggedIn = currentAuthenticatedUser() !== null;
 $allProducts = getStoreProducts(is_array($products ?? null) ? $products : []);
 $storeCart = getStoreCartForSession(session_id());
 
