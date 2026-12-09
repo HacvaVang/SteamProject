@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__, 2) . '/database/game_store_database/database/db_connect.php';
+require_once dirname(__DIR__, 2) . '/database/db_connect.php';
 
 function currentAuthenticatedUser(): ?array
 {

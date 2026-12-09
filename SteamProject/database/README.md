@@ -4,9 +4,9 @@ This is a fresh MySQL 8 database foundation for the full game-store/community ap
 
 ## Contents
 
-- `database/schema.sql` — creates the database and all tables, keys, relationships, checks and starter roles/news categories.
-- `database/db_connect.php` — PDO connection helper used by PHP (`getAppDatabaseConnection()`).
-- `database/.env.example` — environment-variable template. Copy values into your web server's environment; do not expose real credentials in source control.
+- `schema.sql` — creates the database and all tables, keys, relationships, checks and starter roles/news categories.
+- `db_connect.php` — PDO connection helper used by PHP (`getAppDatabaseConnection()`).
+- `.env.example` — environment-variable template. Copy values into your web server's environment; do not expose real credentials in source control.
 
 ## Create the database
 
@@ -20,7 +20,7 @@ This is a fresh MySQL 8 database foundation for the full game-store/community ap
 
    The script creates and selects the `game_store` database itself.
 4. Configure `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` in the PHP runtime environment.
-5. The catalog and commerce helpers load `database/game_store_database/database/db_connect.php` and call `getAppDatabaseConnection()`.
+5. The catalog and commerce helpers load `database/db_connect.php` and call `getAppDatabaseConnection()`.
 
 ## Main relationships
 

@@ -197,11 +197,8 @@ $router->get('/login', [$authController, 'showLogin']);
 $router->post('/login', [$authController, 'login']);
 $router->get('/register', [$authController, 'showRegister']);
 $router->post('/register', [$authController, 'register']);
-<<<<<<< Updated upstream
 $router->get('/user', [$authController, 'profile']);
 $router->post('/user', [$authController, 'updateProfile']);
-$router->post('/logout', [$authController, 'logout']);
-=======
 $router->post('/logout', [$authController, 'logout']);
 
 $router->post('/mode', static function (): void {
@@ -269,4 +266,3 @@ $router->post('/mode', static function (): void {
     header('Location: ' . $returnPath);
     exit;
 });
->>>>>>> Stashed changes
