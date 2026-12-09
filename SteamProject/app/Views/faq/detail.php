@@ -29,7 +29,7 @@ if (!$faq) {
     <div class="support-page">
 
         <p class="breadcrumb">
-            <a href="/app/Views/home/index.php">Home</a> &gt;
+            <a href="/">Home</a> &gt;
             <a href="index.php">FAQ</a> &gt;
             <a href="index.php?cat=<?= urlencode($faq['cat']) ?>"><?= e($faq['cat']) ?></a>
         </p>
@@ -54,7 +54,7 @@ if (!$faq) {
 
                 <div class="article-foot">
                     Did not find your answer?
-                    <a href="/app/Views/qa/index.php">Ask the community</a>
+                    <a href="/qa">Ask the community</a>
                 </div>
             </article>
 

@@ -34,7 +34,7 @@ if (!$q) {
     <div class="support-page">
 
         <p class="breadcrumb">
-            <a href="/app/Views/home/index.php">Home</a> &gt;
+            <a href="/">Home</a> &gt;
             <a href="index.php">Community Q&amp;A</a>
         </p>
 
