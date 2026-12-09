@@ -1,7 +1,7 @@
 <?php
 /** Run ONLY after importing database/site_content.sql; reruns skip existing IDs/keys. */
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit('CLI only'); }
-require_once dirname(__DIR__) . '/database/game_store_database/database/db_connect.php';
+require_once dirname(__DIR__) . '/database/db_connect.php';
 $db = getAppDatabaseConnection();
 $db->query('SELECT 1 FROM member1_contacts LIMIT 1');
 $db->query('SELECT 1 FROM member1_site_settings LIMIT 1');

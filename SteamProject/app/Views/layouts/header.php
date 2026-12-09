@@ -18,7 +18,6 @@ $routeNames = [
   '/news' => 'news',
   '/news/detail' => 'news_detail',
   '/about' => 'about',
-  '/forums' => 'forums',
   '/faq' => 'faq',
   '/qa' => 'qa',
   '/user' => 'user',
@@ -42,44 +41,6 @@ $isActive = static function (string $route) use ($currRoute): bool {
 
     <!-- Navigation Menu -->
     <ul class="navbar-menu" id="navbar-menu" data-current="<?= $currRoute ?>">
-    <!-- <ul class="navbar-menu">
-
-      <li class="navbar-item <?= $isActive('home') ? 'active' : '' ?>">
-        <a href="/" class="navbar-link<?= $isActive('home') ? ' is-active' : '' ?>">
-          Home
-        </a>
-      </li>
-
-      <li class="navbar-item <?= $isActive('products') ? 'active' : '' ?>">
-        <a href="/products" class="navbar-link<?= $isActive('products') ? ' is-active' : '' ?>">
-          Store
-        </a>
-      </li>
-
-      <li class="navbar-item <?= $isActive('about') ? 'active' : '' ?>">
-        <a href="/about" class="navbar-link<?= $isActive('about') ? ' is-active' : '' ?>">
-          About
-        </a>
-      </li>
-
-      <li class="navbar-item <?= $isActive('forums') ? 'active' : '' ?>">
-        <a href="/forums" class="navbar-link<?= $isActive('forums') ? ' is-active' : '' ?>">
-          Forums
-        </a>
-      </li>
-
-      <li class="navbar-item <?= $isActive('faq') ? 'active' : '' ?>">
-        <a href="/faq" class="navbar-link<?= $isActive('faq') ? ' is-active' : '' ?>">
-          FAQs
-        </a>
-      </li>
-
-      <li class="navbar-item <?= $isActive('qa') ? 'active' : '' ?>">
-        <a href="/qa" class="navbar-link<?= $isActive('qa') ? ' is-active' : '' ?>">
-          Support
-        </a>
-      </li> -->
-
       <?php
         $loggedInUser = $loggedInUser ?? currentAuthenticatedUser();
         $isLoggedIn = !empty($loggedInUser);

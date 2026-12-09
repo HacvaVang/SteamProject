@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/../../database/game_store_database/database/db_connect.php';
+require_once __DIR__ . '/../../database/db_connect.php';
 require_once __DIR__ . '/imgrel.php';
 
 function ensureStoreCommerceTables(): void

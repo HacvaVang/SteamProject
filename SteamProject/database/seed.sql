@@ -1,6 +1,6 @@
 -- MariaDB / XAMPP seed data for the game_store database.
 -- MySQL/MariaDB sample seed for game_store.
--- Import AFTER schema.sql:   mysql -u root game_store < seed.sql
+-- Import AFTER schema.sql:   mysql -u root -p game_store < database/seed.sql
 -- This file seeds catalog/editorial data, not user accounts.
 -- Seed editorial articles only when an active account already exists.
 -- Safe to run more than once (INSERT IGNORE / ON DUPLICATE KEY).
