@@ -7,7 +7,7 @@
  *   - news + game_news               -> store announcements / promotions
  *   - product_news                   -> editorial articles written in /admin/news
  *   - product_news_comments          -> approved reader comments on those articles
- *   - community_posts                -> discussions, screenshots, artwork, videos, guides
+ *   - community_posts                -> community posts (all shown as "Community")
  *   - community_post_comments        -> published comments on those posts
  *
  * The page is rendered for ONE product at a time. The result is handed to
@@ -57,7 +57,6 @@ function hubGameSummary(array $product): array
         'reviewCount' => (int) ($product['review_count'] ?? 0),
         'image'       => resolveProductImage((string) ($product['image_url'] ?? ''), $id),
         'storeUrl'    => '/product?id=' . rawurlencode($id),
-        'hubUrl'      => '/news?game=' . rawurlencode($id),
     ];
 }
 
@@ -217,14 +216,10 @@ function hubMapPost(array $row, array $comments = []): array
     return [
         'id'      => 'p' . (int) $row['post_id'],
         'postId'  => (int) $row['post_id'],
-        'type'    => (string) $row['post_type'],
         'title'   => (string) $row['title'],
         'body'    => (string) $row['body'],
         'author'  => (string) $row['author_name'],
         'date'    => $created,
-        'pinned'  => (bool) $row['is_pinned'],
-        'sub'     => (string) ($row['sub_category'] ?? ''),
-        'cat'     => (string) ($row['guide_category'] ?? ''),
         'image'   => (string) ($row['media_path'] ?? ''),
         'video'   => (string) ($row['external_video_url'] ?? ''),
         'lastBy'  => $last ? $last['user'] : (string) $row['author_name'],
@@ -234,15 +229,15 @@ function hubMapPost(array $row, array $comments = []): array
 }
 
 /**
- * Published community posts (discussions, screenshots, artwork, videos, guides) for one
+ * Published community posts for one
  * product, each with its published comments. Hidden / removed / pending rows are never sent.
  */
 function getHubPosts(string $gameId): array
 {
     $db = hubDb();
     $statement = $db->prepare(
-        "SELECT p.post_id, p.post_type, p.title, p.body, p.guide_category, p.sub_category,
-                p.external_video_url, p.is_pinned, p.created_at,
+        "SELECT p.post_id, p.title, p.body,
+                p.external_video_url, p.created_at,
                 COALESCE(NULLIF(u.display_name, ''), u.user_name) AS author_name,
                 m.storage_path AS media_path
          FROM community_posts p
@@ -302,16 +297,13 @@ function hubSessionUserName(): string
 }
 
 /**
- * Everything news.js needs. `game` is null when no (valid) ?game= was given,
- * in which case the page shows a product chooser built from `games`.
- * `error` is set when the database could not be read.
+ * Everything news.js needs for one product (?game=<id>). `game` is null when no valid id
+ * was given (the view then redirects to /products). `error` is set when the database could not be read.
  */
 function buildNewsHubPayload(): array
 {
     $payload = [
         'game'      => null,
-        'requested' => false,
-        'games'     => [],
         'news'      => [],
         'articles'  => [],
         'reviews'   => [],
@@ -325,10 +317,7 @@ function buildNewsHubPayload(): array
     try {
         $products = getHubProducts();
         $summaries = array_map('hubGameSummary', $products);
-        $payload['games'] = $summaries;
-
         $requested = trim((string) ($_GET['game'] ?? ''));
-        $payload['requested'] = $requested !== '';
 
         if ($requested !== '' && ctype_digit($requested) && strlen($requested) <= 9) {
             $requestedId = (string) (int) $requested;
