@@ -110,6 +110,52 @@ INSERT INTO about_page_content (id, stats_json, features_json, team_json) VALUES
 )
 ON DUPLICATE KEY UPDATE stats_json=VALUES(stats_json), features_json=VALUES(features_json), team_json=VALUES(team_json);
 
+-- Extra support records intentionally extend beyond the 10-item list page size.
+INSERT INTO faq_articles (id, title, category, body_json, updated_at) VALUES
+(5, 'How can I update my account email?', 'Account', '[{"p":"Open your account details and choose the option to change your contact email. Confirm the change using the verification message sent to your current address."}]', '2026-11-13 12:00:00'),
+(6, 'How do I protect my account?', 'Account', '[{"p":"Use a unique password, keep your recovery email current, and never share sign-in codes. Enable any additional sign-in protection available to your account."}]', '2026-11-12 12:00:00'),
+(7, 'Where can I find my purchase history?', 'Purchases & Refunds', '[{"p":"Sign in and open your account details. Your purchase history lists recent transactions and links to their receipts and support options."}]', '2026-11-11 12:00:00'),
+(8, 'How do I add a game to my wishlist?', 'Purchases & Refunds', '[{"p":"Open the game store page and select the wishlist control. You can review or remove saved games from your account wishlist."}]', '2026-11-10 12:00:00'),
+(9, 'How do I change the download region?', 'Steam Client', '[{"p":"Open client Settings and find the Downloads section. Choose a nearby region, then restart the download if the change does not take effect immediately."}]', '2026-11-09 12:00:00'),
+(10, 'How do I clear the download cache?', 'Steam Client', '[{"p":"Open client Settings, choose Downloads, and select the option to clear the download cache. You may need to sign in again afterward."}]', '2026-11-08 12:00:00'),
+(11, 'Where can I find community guides?', 'Community', '[{"p":"Open a game community hub and choose its Guides section. You can browse guides by popularity or search for a specific topic."}]', '2026-11-07 12:00:00'),
+(12, 'How do I edit a community post?', 'Community', '[{"p":"Open the post menu and choose Edit when the option is available. Follow the community rules when updating your post."}]', '2026-11-06 12:00:00')
+ON DUPLICATE KEY UPDATE title=VALUES(title), category=VALUES(category), body_json=VALUES(body_json), updated_at=VALUES(updated_at);
+
+INSERT INTO qa_questions (id, title, body, author, created_at, views, votes, tags_json, status) VALUES
+(5, 'What should I do if a game has no sound?', 'The game launches normally, but I cannot hear audio in game. Which settings should I check?', 'audio_player', '2026-11-23 14:10:00', 84, 3, '["audio","settings"]', 'approved'),
+(6, 'Can I move an installed game to another drive?', 'I am running low on disk space and would like to move an installed game without downloading it again.', 'drive_space', '2026-11-22 13:20:00', 126, 7, '["storage","install"]', 'approved'),
+(7, 'How can I find my saved screenshots?', 'I used the in-game screenshot shortcut. Where does the client store the images?', 'snap_hunter', '2026-11-21 12:30:00', 67, 2, '["screenshots","client"]', 'approved'),
+(8, 'Why does my controller not work in one game?', 'The controller works in other games, but this title does not detect it. Is there a per-game setting?', 'pad_user', '2026-11-20 11:40:00', 190, 8, '["controller","settings"]', 'approved'),
+(9, 'How do I check a game file integrity?', 'A game crashes after loading. I want to check whether any installed files are missing or damaged.', 'file_check', '2026-11-19 10:50:00', 154, 5, '["crash","install"]', 'approved'),
+(10, 'Can I hide a game from my library?', 'I want to keep a game in my account but remove it from the main library list. Is that possible?', 'library_sorter', '2026-11-18 10:00:00', 75, 1, '["library","account"]', 'approved'),
+(11, 'How do I change the language for one game?', 'The client language is correct, but I want one game to use a different supported language.', 'language_switch', '2026-11-17 09:10:00', 118, 4, '["language","settings"]', 'approved'),
+(12, 'What can I try when a game will not update?', 'The update remains queued even after I restart the client. How can I get it moving again?', 'patch_waiter', '2026-11-16 08:20:00', 209, 6, '["downloads","updates"]', 'approved'),
+(20, 'Pending sample question 1: game launch options', 'Which launch options are useful for troubleshooting a game that closes during startup?', 'pending_member1', '2026-11-25 08:01:00', 0, 0, '["launch","troubleshooting"]', 'pending'),
+(21, 'Pending sample question 2: cloud saves', 'My save data did not appear on a second computer. What should I check before starting again?', 'pending_member2', '2026-11-25 08:02:00', 0, 0, '["cloud","saves"]', 'pending'),
+(22, 'Pending sample question 3: storage space', 'How much free disk space should I leave for a large game update?', 'pending_member3', '2026-11-25 08:03:00', 0, 0, '["storage","updates"]', 'pending'),
+(23, 'Pending sample question 4: multiplayer connection', 'I can browse the store but cannot join a multiplayer lobby. What connection checks should I try?', 'pending_member4', '2026-11-25 08:04:00', 0, 0, '["multiplayer","network"]', 'pending'),
+(24, 'Pending sample question 5: game language', 'The language setting changed back after an update. Is there another place to set it?', 'pending_member5', '2026-11-25 08:05:00', 0, 0, '["language","settings"]', 'pending'),
+(25, 'Pending sample question 6: controller layout', 'Can I save a custom controller layout and use it only for one game?', 'pending_member6', '2026-11-25 08:06:00', 0, 0, '["controller","configuration"]', 'pending'),
+(26, 'Pending sample question 7: screenshots', 'Is there a way to change the folder used for game screenshots?', 'pending_member7', '2026-11-25 08:07:00', 0, 0, '["screenshots","storage"]', 'pending'),
+(27, 'Pending sample question 8: download speed', 'My download speed changes a lot during the day. Which client settings can affect it?', 'pending_member8', '2026-11-25 08:08:00', 0, 0, '["downloads","network"]', 'pending'),
+(28, 'Pending sample question 9: family sharing', 'Can two people in one household use the same game library at different times?', 'pending_member9', '2026-11-25 08:09:00', 0, 0, '["library","account"]', 'pending'),
+(29, 'Pending sample question 10: game crashes', 'A game started crashing after I installed a graphics driver update. What should I check first?', 'pending_member10', '2026-11-25 08:10:00', 0, 0, '["crash","drivers"]', 'pending')
+ON DUPLICATE KEY UPDATE title=VALUES(title), body=VALUES(body), author=VALUES(author), created_at=VALUES(created_at), views=VALUES(views), votes=VALUES(votes), tags_json=VALUES(tags_json), status=VALUES(status);
+
+INSERT INTO qa_answers (id, question_id, body, author, created_at, votes, accepted, status) VALUES
+(6, 4, 'Pending sample answer 1: Try lowering the shadow quality and checking whether the game is installed on a healthy drive.', 'answer_member1', '2026-11-25 09:01:00', 0, 0, 'pending'),
+(7, 20, 'Pending sample answer 2: Start with the default launch settings, then add one troubleshooting option at a time.', 'answer_member2', '2026-11-25 09:02:00', 0, 0, 'pending'),
+(8, 21, 'Pending sample answer 3: Check that cloud sync finished on the first computer before opening the game on the second.', 'answer_member3', '2026-11-25 09:03:00', 0, 0, 'pending'),
+(9, 22, 'Pending sample answer 4: Leave enough room for both the downloaded update and temporary installation files.', 'answer_member4', '2026-11-25 09:04:00', 0, 0, 'pending'),
+(10, 23, 'Pending sample answer 5: Restart the router and check that the game is allowed through your firewall.', 'answer_member5', '2026-11-25 09:05:00', 0, 0, 'pending'),
+(11, 24, 'Pending sample answer 6: Check the game properties for its own language selection after changing the client setting.', 'answer_member6', '2026-11-25 09:06:00', 0, 0, 'pending'),
+(12, 25, 'Pending sample answer 7: Save the layout from the game controller settings page and select it for that title.', 'answer_member7', '2026-11-25 09:07:00', 0, 0, 'pending'),
+(13, 26, 'Pending sample answer 8: Check the screenshot manager settings for the current folder and storage location.', 'answer_member8', '2026-11-25 09:08:00', 0, 0, 'pending'),
+(14, 27, 'Pending sample answer 9: Compare the selected download region and any bandwidth limit in client settings.', 'answer_member9', '2026-11-25 09:09:00', 0, 0, 'pending'),
+(15, 28, 'Pending sample answer 10: Review the sharing settings and check whether another device is currently using the library.', 'answer_member10', '2026-11-25 09:10:00', 0, 0, 'pending')
+ON DUPLICATE KEY UPDATE question_id=VALUES(question_id), body=VALUES(body), author=VALUES(author), created_at=VALUES(created_at), votes=VALUES(votes), accepted=VALUES(accepted), status=VALUES(status);
+
 -- Editorial articles (what /admin/news manages and /news displays)
 INSERT INTO product_news (game_id, category_id, author_id, title, slug, excerpt, content, status, published_at, meta_title, meta_description, keywords)
 SELECT 1, c.category_id, u.account_id,
