@@ -7,7 +7,7 @@
  *   - news + game_news               -> store announcements / promotions
  *   - product_news                   -> editorial articles written in /admin/news
  *   - product_news_comments          -> approved reader comments on those articles
- *   - community_posts                -> discussions, screenshots, artwork, videos, guides
+ *   - community_posts                -> community posts (all shown as "Community")
  *   - community_post_comments        -> published comments on those posts
  *
  * The page is rendered for ONE product at a time. The result is handed to
@@ -217,14 +217,11 @@ function hubMapPost(array $row, array $comments = []): array
     return [
         'id'      => 'p' . (int) $row['post_id'],
         'postId'  => (int) $row['post_id'],
-        'type'    => (string) $row['post_type'],
         'title'   => (string) $row['title'],
         'body'    => (string) $row['body'],
         'author'  => (string) $row['author_name'],
         'date'    => $created,
         'pinned'  => (bool) $row['is_pinned'],
-        'sub'     => (string) ($row['sub_category'] ?? ''),
-        'cat'     => (string) ($row['guide_category'] ?? ''),
         'image'   => (string) ($row['media_path'] ?? ''),
         'video'   => (string) ($row['external_video_url'] ?? ''),
         'lastBy'  => $last ? $last['user'] : (string) $row['author_name'],
@@ -234,14 +231,14 @@ function hubMapPost(array $row, array $comments = []): array
 }
 
 /**
- * Published community posts (discussions, screenshots, artwork, videos, guides) for one
+ * Published community posts for one
  * product, each with its published comments. Hidden / removed / pending rows are never sent.
  */
 function getHubPosts(string $gameId): array
 {
     $db = hubDb();
     $statement = $db->prepare(
-        "SELECT p.post_id, p.post_type, p.title, p.body, p.guide_category, p.sub_category,
+        "SELECT p.post_id, p.title, p.body,
                 p.external_video_url, p.is_pinned, p.created_at,
                 COALESCE(NULLIF(u.display_name, ''), u.user_name) AS author_name,
                 m.storage_path AS media_path

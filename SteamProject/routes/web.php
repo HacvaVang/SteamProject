@@ -128,7 +128,6 @@ $router->post('/admin/news/save', [$newsController, 'save']);
 $router->post('/admin/news/delete', [$newsController, 'delete']);
 $router->post('/admin/news/comment', [$newsController, 'moderateComment']);
 $router->post('/news/comment', [$newsController, 'comment']);
-$router->post('/news/post', [$newsController, 'createPost']);
 $router->post('/news/post-comment', [$newsController, 'createPostComment']);
 $router->post('/admin/news/post', [$newsController, 'moderatePost']);
 $router->post('/admin/news/post-comment', [$newsController, 'moderatePostComment']);

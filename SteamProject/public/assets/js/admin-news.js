@@ -5,12 +5,6 @@
      Editorial articles are only kept (read-only) to label and target article comments. */
   let GAMES = [];
   const PAGE_SIZE = 5;
-  // Same fixed lists the public hub and the server validate against.
-  const GUIDE_CATS = ['Co-op', 'Multiplayer', 'Gameplay Basics', 'Modding Or Configuration', 'Secrets', 'Walkthroughs',
-    'Game Modes', 'Achievements', 'Characters', 'Weapons', 'Workshop', 'Maps Or Levels',
-    'Story Or Lore', 'Classes', 'Loot', 'Crafting', 'Trading'];
-  const DISCUSSION_SUBS = ['General Discussions', 'Looking for Group', 'Help & Troubleshooting',
-    'Feedback & Suggestions', 'Early Access Feedback'];
   let articles = [];
   let comments = [];
   let posts = [];
@@ -75,7 +69,7 @@
   const state = {
     tab: 'posts',
     comment: { page: 1, q: '', source: '', status: '' },
-    post: { page: 1, q: '', type: '', status: '' },
+    post: { page: 1, q: '', status: '' },
     game: '', // selected product id ('' = none chosen)
     productQuery: ''
   };
@@ -130,14 +124,10 @@
     });
   }
 
-  /* ------------------------------ stats ------------------------------ */
-  function renderStats() {
+  /* --------------------------- tab counts ---------------------------- */
+  function renderTabCounts() {
     const ps = posts.filter(inScope);
     const all = allComments().filter(inScope);
-    $('#statPosts').textContent = ps.length;
-    $('#statPostsPublished').textContent = ps.filter((p) => p.status === 'published').length;
-    $('#statPostsPending').textContent = ps.filter((p) => p.status === 'pending').length;
-    $('#statPending').textContent = all.filter((c) => c.status === 'pending').length;
     $('#tabPostsCount').textContent = ps.length;
     $('#tabCommentsCount').textContent = all.length;
   }
@@ -206,14 +196,12 @@
   }
 
   /* --------------------------- community posts ----------------------- */
-  const typeLabel = { Discussion: 'Thảo luận', Screenshot: 'Ảnh chụp', Artwork: 'Tranh', Video: 'Video', Guide: 'Hướng dẫn' };
-
   function filteredPosts() {
     const f = state.post;
     const tokens = normalize(f.q).split(' ').filter(Boolean);
     return posts
-      .filter((p) => inScope(p) && (!f.type || p.type === f.type) && (!f.status || p.status === f.status))
-      .filter((p) => !tokens.length || tokens.every((t) => normalize([p.id, p.title, p.excerpt, p.author, p.gameName, p.category].join(' ')).includes(t)))
+      .filter((p) => inScope(p) && (!f.status || p.status === f.status))
+      .filter((p) => !tokens.length || tokens.every((t) => normalize([p.id, p.title, p.excerpt, p.author, p.gameName].join(' ')).includes(t)))
       .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   }
 
@@ -229,11 +217,10 @@
       return `<tr class="adminProductRow">
         <td><div class="adminProductInfo">
           <strong>${esc(p.title)}${p.pinned ? ' 📌' : ''}</strong>
-          <small>#${p.id} · ${esc(p.author)} · ${formatDate(p.date)}${p.category ? ' · ' + esc(p.category) : ''}</small>
+          <small>#${p.id} · ${esc(p.author)} · ${formatDate(p.date)}</small>
           <span class="adminProductSummary">${esc(p.excerpt)}</span>
         </div></td>
         <td>${esc(p.gameName)}</td>
-        <td>${esc(typeLabel[p.type] || p.type)}</td>
         <td><span class="adminStatusPill is-${esc(p.status)}">${statusLabel[p.status] || esc(p.status)}</span></td>
         <td><button type="button" class="adminButton adminButtonSmall adminButtonSecondary" data-view-post-comments="${p.id}">${p.commentCount}</button></td>
         <td><div class="adminRowActions">
@@ -305,7 +292,7 @@
   function renderAll() {
     renderProductPicker();
     renderHeadings();
-    renderStats();
+    renderTabCounts();
     renderComments();
     renderPosts();
   }
@@ -353,7 +340,7 @@
     }
   }
   bindFilter($('#commentFilters'), 'comment', { q: $('#commentSearch'), source: $('#commentSourceFilter'), status: $('#commentStatusFilter') });
-  bindFilter($('#postFilters'), 'post', { q: $('#postSearch'), type: $('#postTypeFilter'), status: $('#postStatusFilter') });
+  bindFilter($('#postFilters'), 'post', { q: $('#postSearch'), status: $('#postStatusFilter') });
 
   /* Product picker: type to search products, click one to manage it. */
   const productSearch = $('#productSearch');
@@ -459,20 +446,8 @@
   /* ------------------------ community post editor -------------------- */
   const pf = {
     id: $('#pId'), title: $('#pTitle'), body: $('#pBody'), video: $('#pVideo'), game: $('#pGame'),
-    type: $('#pType'), sub: $('#pSub'), category: $('#pCategory'), status: $('#pStatus'), pinned: $('#pPinned')
+    status: $('#pStatus'), pinned: $('#pPinned')
   };
-  pf.sub.innerHTML = DISCUSSION_SUBS.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
-  pf.category.innerHTML = '<option value="">— Chọn danh mục —</option>'
-    + GUIDE_CATS.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
-
-  // Discussions have a sub-forum, guides a category and videos a link; the server ignores the rest.
-  function syncPostTypeFields() {
-    const type = pf.type.value;
-    $('#pSubField').hidden = type !== 'Discussion';
-    $('#pCategoryField').hidden = type !== 'Guide';
-    $('#pVideoField').hidden = type !== 'Video';
-  }
-  pf.type.addEventListener('change', syncPostTypeFields);
 
   function openPostEditor(id) {
     const post = id ? posts.find((x) => x.id === id) : null;
@@ -482,13 +457,9 @@
     pf.body.value = post ? post.body : '';
     pf.video.value = post ? post.video : '';
     pf.game.value = post ? String(post.gameId) : (state.game || (GAMES[0] ? String(GAMES[0].game_id) : ''));
-    pf.type.value = post ? post.type : 'Discussion';
-    pf.sub.value = post && post.subCategory ? post.subCategory : DISCUSSION_SUBS[0];
-    pf.category.value = post ? post.guideCategory : '';
     pf.status.value = post ? post.status : 'published';
     pf.pinned.checked = post ? Boolean(post.pinned) : false;
     $('#postEditorHeading').textContent = post ? `Chỉnh sửa bài đăng #${post.id}` : 'Thêm bài đăng';
-    syncPostTypeFields();
     showEditor(postEditor);
     pf.title.focus();
   }
@@ -502,8 +473,7 @@
     if (title.length < 5 || title.length > 150) errors.pTitle = 'Tiêu đề phải từ 5 đến 150 ký tự.';
     if (body.length < 10 || body.length > 10000) errors.pBody = 'Nội dung phải từ 10 đến 10.000 ký tự.';
     if (!pf.game.value || !GAMES.some((game) => String(game.game_id) === pf.game.value)) errors.pGame = 'Vui lòng chọn game.';
-    if (pf.type.value === 'Guide' && !GUIDE_CATS.includes(pf.category.value)) errors.pCategory = 'Vui lòng chọn danh mục hướng dẫn.';
-    if (pf.type.value === 'Video' && video && !/^https?:\/\//i.test(video)) errors.pVideo = 'Liên kết video phải bắt đầu bằng http:// hoặc https://.';
+    if (video && !/^https?:\/\//i.test(video)) errors.pVideo = 'Liên kết video phải bắt đầu bằng http:// hoặc https://.';
     Object.entries(errors).forEach(([fieldId, message]) => setError(fieldId, message, postEditor));
     const firstId = Object.keys(errors)[0];
     if (firstId) document.getElementById(firstId).focus();
@@ -517,11 +487,8 @@
     const body = new FormData();
     body.append('id', pf.id.value);
     body.append('game_id', pf.game.value);
-    body.append('type', pf.type.value);
     body.append('title', pf.title.value.trim());
     body.append('body', pf.body.value.trim());
-    body.append('sub', pf.sub.value);
-    body.append('category', pf.category.value);
     body.append('video', pf.video.value.trim());
     body.append('status', pf.status.value);
     if (pf.pinned.checked) body.append('pinned', '1');
