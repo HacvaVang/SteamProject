@@ -32,7 +32,7 @@ function defaultSettings(): array
 {
     return [
         'site_name' => 'Steam Project',
-        'logo' => '/public/assets/images/utils/logo_steam.svg',
+        'logo' => '/public/assets/images/utils/logo_steam.png',
         'hero_image' => '',
         'hero_title' => 'Welcome to Steam',
         'hero_subtitle' => 'Khám phá, mua và chơi những tựa game yêu thích.',

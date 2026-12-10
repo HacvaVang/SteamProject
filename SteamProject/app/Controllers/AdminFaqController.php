@@ -77,15 +77,26 @@ final class AdminFaqController
 
         $search = trim(mb_substr((string) ($_GET['q'] ?? ''), 0, 100));
         $visible = array_filter($data['faqs'], static fn(array $faq): bool => $search === '' || mb_stripos($faq['title'], $search) !== false);
+        $visibleTotal = count($visible);
+        $perPage = 10;
+        $pageCount = max(1, (int) ceil($visibleTotal / $perPage));
+        $requestedPage = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $page = min($pageCount, $requestedPage === false ? 1 : (int) $requestedPage);
+        $visible = array_slice($visible, ($page - 1) * $perPage, $perPage, true);
+        $pagination = [
+            'page' => $page, 'pages' => $pageCount, 'total' => $visibleTotal,
+            'perPage' => $perPage, 'parameter' => 'page', 'action' => BASE_URL . '/admin/faqs',
+            'params' => $search === '' ? [] : ['q' => $search],
+        ];
         $recent = count(array_filter($data['faqs'], static fn(array $faq): bool => strtotime($faq['updated']) >= strtotime('-30 days')));
         $stats = [
             ['label' => 'Tổng bài viết', 'value' => count($data['faqs']), 'note' => 'Bài trong trung tâm hỗ trợ', 'tone' => 'Blue', 'icon' => 'doc'],
             ['label' => 'Danh mục', 'value' => count($categories), 'note' => 'Nhóm câu hỏi', 'tone' => 'Green', 'icon' => 'tag'],
             ['label' => 'Cập nhật gần đây', 'value' => $recent, 'note' => 'Trong 30 ngày qua', 'tone' => 'Orange', 'icon' => 'clock'],
-            ['label' => 'Kết quả tìm kiếm', 'value' => count($visible), 'note' => 'Bài phù hợp bộ lọc', 'tone' => 'Purple', 'icon' => 'zoom'],
+            ['label' => 'Kết quả tìm kiếm', 'value' => $visibleTotal, 'note' => 'Bài phù hợp bộ lọc', 'tone' => 'Purple', 'icon' => 'zoom'],
         ];
 
-        return compact('data', 'categories', 'error', 'form', 'search', 'visible', 'stats') + ['msg' => (string) ($_GET['msg'] ?? '')];
+        return compact('data', 'categories', 'error', 'form', 'search', 'visible', 'visibleTotal', 'pagination', 'stats') + ['msg' => (string) ($_GET['msg'] ?? '')];
     }
 
     private function requireAdmin(): void
