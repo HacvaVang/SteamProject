@@ -1248,3 +1248,7 @@ a.adminCellTitle:hover,
     line-height: 1.2;
     text-align: center;
 }
+.pageNav { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin:18px 0; color:#6b7280; font-size:13px; }
+.pageNavLinks { display:flex; flex-wrap:wrap; gap:6px; }
+.pageNavLink { display:inline-flex; min-width:34px; min-height:34px; align-items:center; justify-content:center; padding:6px 10px; border:1px solid #d1d5db; color:#374151; text-decoration:none; }
+.pageNavLink:hover,.pageNavLink.is-current { background:#2563eb; border-color:#2563eb; color:#fff; }

@@ -30,6 +30,14 @@ $questions = array_filter($questions, function ($q) use ($search, $tag, $sort) {
 uasort($questions, function ($a, $b) use ($sort) {
     return $sort === 'votes' ? $b['votes'] <=> $a['votes'] : strcmp($b['date'], $a['date']);
 });
+$questionTotal = count($questions);
+$perPage = 10;
+$pageCount = max(1, (int) ceil($questionTotal / $perPage));
+$requestedPage = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$page = min($pageCount, $requestedPage === false ? 1 : (int) $requestedPage);
+$questions = array_slice($questions, ($page - 1) * $perPage, $perPage, true);
+$paginationParams = array_filter(['q' => $search, 'tag' => $tag, 'sort' => $sort], static fn(string $value): bool => $value !== '');
+$pagination = ['page' => $page, 'pages' => $pageCount, 'total' => $questionTotal, 'perPage' => $perPage, 'action' => '/qa', 'params' => $paginationParams];
 
 ob_start();
 ?>
@@ -89,7 +97,7 @@ ob_start();
             </div>
 
             <div class="list-heading">
-                <?= count($questions) ?> question<?= count($questions) === 1 ? '' : 's' ?>
+                <?= $questionTotal ?> question<?= $questionTotal === 1 ? '' : 's' ?>
                 <?= $tag !== '' ? ' tagged [' . e($tag) . '] <a href="?">(clear)</a>' : '' ?>
             </div>
 
@@ -123,6 +131,7 @@ ob_start();
                     </div>
                 </div>
             <?php endforeach; ?>
+            <?php require __DIR__ . '/../partials/pagination.php'; ?>
 
         </div>
 

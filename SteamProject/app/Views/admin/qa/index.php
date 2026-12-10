@@ -41,7 +41,7 @@ $notices = [
 
         <div class="adminPanelHeader adminCatalogHeader">
             <div>
-                <h2 class="adminFormHeading">Câu hỏi (<?= count($questions) ?>)</h2>
+                <h2 class="adminFormHeading">Câu hỏi (<?= $questionTotal ?>)</h2>
                 <p>Câu hỏi ở trạng thái "<?= e($statuses[$tab]) ?>".</p>
             </div>
         </div>
@@ -75,12 +75,13 @@ $notices = [
                 <p class="adminEmptyState">Không có câu hỏi nào.</p>
             <?php endif; ?>
         </div>
+        <?php $pagination = $questionPagination; require __DIR__ . '/../../partials/pagination.php'; ?>
     </section>
     <!-- Answers -->
     <section class="adminCatalogPanel" aria-label="Câu trả lời">
         <div class="adminPanelHeader adminCatalogHeader">
             <div>
-                <h2 class="adminFormHeading">Câu trả lời (<?= count($answers) ?>)</h2>
+                <h2 class="adminFormHeading">Câu trả lời (<?= $answerTotal ?>)</h2>
                 <p>Câu trả lời ở trạng thái "<?= e($statuses[$tab]) ?>".</p>
             </div>
         </div>
@@ -112,4 +113,5 @@ $notices = [
                 <p class="adminEmptyState">Không có câu trả lời nào.</p>
             <?php endif; ?>
         </div>
+        <?php $pagination = $answerPagination; require __DIR__ . '/../../partials/pagination.php'; ?>
     </section>

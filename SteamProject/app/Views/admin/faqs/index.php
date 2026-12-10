@@ -133,4 +133,5 @@ $notices = [
                 <p class="adminEmptyState">Không có bài viết nào.</p>
             <?php endif; ?>
         </div>
+        <?php require __DIR__ . '/../../partials/pagination.php'; ?>
     </section>

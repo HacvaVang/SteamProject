@@ -15,6 +15,14 @@ $faqs = array_filter($data['faqs'], function ($f) use ($cat, $q) {
     return ($cat === '' || $f['cat'] === $cat)
         && ($q === '' || stripos($f['title'], $q) !== false);
 });
+$faqTotal = count($faqs);
+$perPage = 10;
+$pageCount = max(1, (int) ceil($faqTotal / $perPage));
+$requestedPage = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$page = min($pageCount, $requestedPage === false ? 1 : (int) $requestedPage);
+$faqs = array_slice($faqs, ($page - 1) * $perPage, $perPage, true);
+$paginationParams = array_filter(['cat' => $cat, 'q' => $q], static fn(string $value): bool => $value !== '');
+$pagination = ['page' => $page, 'pages' => $pageCount, 'total' => $faqTotal, 'perPage' => $perPage, 'action' => '/faq', 'params' => $paginationParams];
 
 function faq_count($faqs, $cat) {
     return count(array_filter($faqs, function ($f) use ($cat) { return $f['cat'] === $cat; }));
@@ -69,6 +77,7 @@ ob_start();
                     <span class="faq-row-cat"><?= e($faq['cat']) ?></span>
                 </a>
             <?php endforeach; ?>
+            <?php require __DIR__ . '/../partials/pagination.php'; ?>
 
         </div>
 

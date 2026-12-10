@@ -56,18 +56,39 @@ final class AdminQaController
 
         $statusCounts = array_fill_keys(array_keys(self::STATUSES), 0);
         $totalAnswers = 0;
-        $answers = [];
+        $filteredAnswers = [];
         foreach ($data as $questionId => $question) {
             if (isset($statusCounts[$question['status']])) { $statusCounts[$question['status']]++; }
             foreach ($question['answers'] as $answer) {
                 $totalAnswers++;
                 if (isset($statusCounts[$answer['status']])) { $statusCounts[$answer['status']]++; }
                 if ($answer['status'] === $tab) {
-                    $answers[] = ['qid' => $questionId, 'question' => $question, 'answer' => $answer];
+                    $filteredAnswers[] = ['qid' => $questionId, 'question' => $question, 'answer' => $answer];
                 }
             }
         }
-        $questions = array_filter($data, static fn(array $question): bool => $question['status'] === $tab);
+        $filteredQuestions = array_filter($data, static fn(array $question): bool => $question['status'] === $tab);
+        $questionTotal = count($filteredQuestions);
+        $answerTotal = count($filteredAnswers);
+        $perPage = 10;
+        $questionPageCount = max(1, (int) ceil($questionTotal / $perPage));
+        $answerPageCount = max(1, (int) ceil($answerTotal / $perPage));
+        $requestedQuestionPage = filter_var($_GET['q_page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $requestedAnswerPage = filter_var($_GET['a_page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $questionPage = min($questionPageCount, $requestedQuestionPage === false ? 1 : (int) $requestedQuestionPage);
+        $answerPage = min($answerPageCount, $requestedAnswerPage === false ? 1 : (int) $requestedAnswerPage);
+        $questions = array_slice($filteredQuestions, ($questionPage - 1) * $perPage, $perPage, true);
+        $answers = array_slice($filteredAnswers, ($answerPage - 1) * $perPage, $perPage);
+        $questionPagination = [
+            'page' => $questionPage, 'pages' => $questionPageCount, 'total' => $questionTotal,
+            'perPage' => $perPage, 'parameter' => 'q_page', 'action' => BASE_URL . '/admin/qa',
+            'params' => ['status' => $tab, 'a_page' => $answerPage],
+        ];
+        $answerPagination = [
+            'page' => $answerPage, 'pages' => $answerPageCount, 'total' => $answerTotal,
+            'perPage' => $perPage, 'parameter' => 'a_page', 'action' => BASE_URL . '/admin/qa',
+            'params' => ['status' => $tab, 'q_page' => $questionPage],
+        ];
         $stats = [
             ['label' => 'Chờ duyệt', 'value' => $statusCounts['pending'], 'note' => 'Câu hỏi và trả lời mới', 'tone' => 'Orange', 'icon' => 'clock'],
             ['label' => 'Đã duyệt', 'value' => $statusCounts['approved'], 'note' => 'Đang hiển thị công khai', 'tone' => 'Green', 'icon' => 'check'],
@@ -77,8 +98,9 @@ final class AdminQaController
 
         return [
             'data' => $data, 'tab' => $tab, 'statuses' => self::STATUSES,
-            'statusCounts' => $statusCounts, 'questions' => $questions,
-            'answers' => $answers, 'stats' => $stats, 'msg' => (string) ($_GET['msg'] ?? ''),
+            'statusCounts' => $statusCounts, 'questions' => $questions, 'questionTotal' => $questionTotal,
+            'questionPagination' => $questionPagination, 'answers' => $answers, 'answerTotal' => $answerTotal,
+            'answerPagination' => $answerPagination, 'stats' => $stats, 'msg' => (string) ($_GET['msg'] ?? ''),
         ];
     }
 
