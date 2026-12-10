@@ -6,12 +6,18 @@ require_once BASE_PATH . '/app/Controllers/CartController.php';
 require_once BASE_PATH . '/app/Controllers/NewsController.php';
 require_once BASE_PATH . '/app/Controllers/StoreAdminApiController.php';
 require_once BASE_PATH . '/app/Controllers/ProductApiController.php';
+require_once BASE_PATH . '/app/Controllers/QaController.php';
+require_once BASE_PATH . '/app/Controllers/AdminFaqController.php';
+require_once BASE_PATH . '/app/Controllers/AdminQaController.php';
 
 $authController = new AuthController();
 $cartController = new CartController();
 $newsController = new NewsController();
 $storeAdminApiController = new StoreAdminApiController();
 $productApiController = new ProductApiController();
+$qaController = new QaController();
+$adminFaqController = new AdminFaqController();
+$adminQaController = new AdminQaController();
 
 $renderView = static function (string $view, string $title, string $layout = 'main.php'): void {
     $content = '';
@@ -25,14 +31,15 @@ $renderView = static function (string $view, string $title, string $layout = 'ma
     require BASE_PATH . '/app/Views/layouts/' . $layout;
 };
 
-$renderAdminView = static function (string $view, string $title): void {
+$renderAdminView = static function (string $view, string $title, array $viewData = []): void {
     require_once BASE_PATH . '/app/Helpers/product_data.php';
     $isAdmin = isAdminUser();
-    // if (!$isAdmin) {
-    //     header('Location: /login');
-    //     exit;
-    // }
+    if (!$isAdmin) {
+        header('Location: ' . BASE_URL . '/login', true, 302);
+        exit;
+    }
     $pageTitle = $title;
+    extract($viewData, EXTR_SKIP);
     ob_start();
     require BASE_PATH . '/app/Views/' . $view;
     $adminContent = ob_get_clean();
@@ -71,6 +78,8 @@ $router->get('/qa', static function () use ($renderView): void {
 $router->get('/qa/detail', static function () use ($renderView): void {
     $renderView('qa/detail.php', 'SteamProject - Hỏi Đáp');
 });
+$router->post('/qa/ask', [$qaController, 'ask']);
+$router->post('/qa/answer', [$qaController, 'answer']);
 
 
 $router->get('/products', static function () use ($renderView): void {
@@ -122,20 +131,20 @@ $router->post('/admin/news/post-comment', [$newsController, 'moderatePostComment
 $router->post('/admin/news/post-save', [$newsController, 'savePost']);
 $router->post('/admin/news/comment-save', [$newsController, 'saveComment']);
 
-$router->get('/admin/qa', static function () use ($renderAdminView): void {
-    $renderAdminView('admin/qa/index.php', 'Steam Admin - Q&A');
+$router->get('/admin/qa', static function () use ($renderAdminView, $adminQaController): void {
+    $renderAdminView('admin/qa/index.php', 'Steam Admin - Q&A', $adminQaController->index());
 });
-$router->post('/admin/qa', static function () use ($renderAdminView): void {
-    $renderAdminView('admin/qa/index.php', 'Steam Admin - Q&A');
+$router->post('/admin/qa', static function () use ($renderAdminView, $adminQaController): void {
+    $renderAdminView('admin/qa/index.php', 'Steam Admin - Q&A', $adminQaController->index());
 });
-$router->get('/admin/qa/detail', static function () use ($renderAdminView): void {
-    $renderAdminView('admin/qa/detail.php', 'Steam Admin - Q&A');
+$router->get('/admin/qa/detail', static function () use ($renderAdminView, $adminQaController): void {
+    $renderAdminView('admin/qa/detail.php', 'Steam Admin - Q&A', $adminQaController->detail());
 });
-$router->get('/admin/faqs', static function () use ($renderAdminView): void {
-    $renderAdminView('admin/faqs/index.php', 'Steam Admin - FAQ');
+$router->get('/admin/faqs', static function () use ($renderAdminView, $adminFaqController): void {
+    $renderAdminView('admin/faqs/index.php', 'Steam Admin - FAQ', $adminFaqController->index());
 });
-$router->post('/admin/faqs', static function () use ($renderAdminView): void {
-    $renderAdminView('admin/faqs/index.php', 'Steam Admin - FAQ');
+$router->post('/admin/faqs', static function () use ($renderAdminView, $adminFaqController): void {
+    $renderAdminView('admin/faqs/index.php', 'Steam Admin - FAQ', $adminFaqController->index());
 });
 
 $router->get('/news', static function () use ($renderView): void {

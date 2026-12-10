@@ -72,6 +72,7 @@ function qa_actions($status, $qid, $aid, $tab, $from = 'list')
         $confirm = $b[0] === 'delete' ? ' data-confirm="' . e($warn) . '"' : '';
         echo '<form method="POST" action="' . e(BASE_URL) . '/admin/qa" class="inlineDeleteForm"' . $confirm . '>'
            . '<input type="hidden" name="action" value="' . $b[0] . '"><input type="hidden" name="qid" value="' . (int) $qid . '">'
+           . csrf_field()
            . '<input type="hidden" name="aid" value="' . (int) $aid . '"><input type="hidden" name="tab" value="' . e($tab) . '">'
            . '<input type="hidden" name="from" value="' . e($from) . '"><button type="submit" class="adminButton adminButtonSmall ' . $b[2] . '">' . $b[1] . '</button></form>';
     }
