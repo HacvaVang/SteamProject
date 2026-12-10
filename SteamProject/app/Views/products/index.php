@@ -74,7 +74,21 @@ $searchMatchedIds = array_fill_keys(array_map(
     $searchMatches
 ), true);
 $catalogCount = count($searchMatches);
-$products = $allProducts;
+$pageSize = 12;
+$pageCount = max(1, (int) ceil($catalogCount / $pageSize));
+$requestedPage = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$currentPage = $requestedPage === false ? 1 : min((int) $requestedPage, $pageCount);
+$products = array_slice($searchMatches, ($currentPage - 1) * $pageSize, $pageSize);
+$paginationUrl = static function (int $page) use ($rawQuery, $rawTag): string {
+    $parameters = ['page' => $page];
+    if ($rawQuery !== '') {
+        $parameters['q'] = $rawQuery;
+    }
+    if ($rawTag !== '') {
+        $parameters['tag'] = $rawTag;
+    }
+    return '/products?' . http_build_query($parameters);
+};
 $featuredProducts = array_slice($allProducts, 0, 6);
 ?>
 <section
@@ -141,7 +155,7 @@ $featuredProducts = array_slice($allProducts, 0, 6);
     </div>
   </section>
 
-  <section class="catalogSection" aria-label="Tất cả sản phẩm" data-page-size="12">
+  <section class="catalogSection" aria-label="Tất cả sản phẩm" data-server-pagination>
     <div class="catalogTop">
       <h2 class="catalogHeading">Tất cả sản phẩm</h2>
       <span class="catalogCount"><?= $catalogCount ?> sản phẩm</span>
@@ -158,7 +172,6 @@ $featuredProducts = array_slice($allProducts, 0, 6);
           value="<?= $searchQuery ?>"
           placeholder="Tìm kiếm sản phẩm theo từ khóa..."
           class="filterInput"
-          data-catalog-search
           aria-label="Từ khóa sản phẩm"
         >
         <button type="submit" class="filterSubmit">Tìm kiếm</button>
@@ -290,10 +303,16 @@ $featuredProducts = array_slice($allProducts, 0, 6);
         </article>
       <?php endforeach; ?>
     </div>
-    <div class="catalogPagination" data-catalog-pagination hidden>
-      <span data-catalog-page-status></span>
-      <button type="button" class="filterSubmit" data-catalog-show-more>Xem thêm</button>
-      <button type="button" class="filterReset" data-catalog-collapse hidden>Thu gọn</button>
-    </div>
+    <?php if ($pageCount > 1): ?>
+      <nav class="catalogPagination" aria-label="Phân trang sản phẩm">
+        <?php if ($currentPage > 1): ?>
+          <a class="filterReset" href="<?= htmlspecialchars($paginationUrl($currentPage - 1), ENT_QUOTES, 'UTF-8') ?>" rel="prev">Trang trước</a>
+        <?php endif; ?>
+        <span>Trang <?= $currentPage ?> / <?= $pageCount ?> · <?= $catalogCount ?> sản phẩm</span>
+        <?php if ($currentPage < $pageCount): ?>
+          <a class="filterSubmit" href="<?= htmlspecialchars($paginationUrl($currentPage + 1), ENT_QUOTES, 'UTF-8') ?>" rel="next">Trang sau</a>
+        <?php endif; ?>
+      </nav>
+    <?php endif; ?>
   </section>
 </section>

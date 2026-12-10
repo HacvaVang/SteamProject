@@ -52,6 +52,7 @@
     document.querySelectorAll('[data-catalog-list]').forEach((list) => {
       const section = list.closest('.catalogSection');
       if (!section) return;
+      if (section.hasAttribute('data-server-pagination')) return;
 
       const rows = Array.from(list.querySelectorAll('[data-catalog-item]'));
       const input = section.querySelector('[data-catalog-search]');
