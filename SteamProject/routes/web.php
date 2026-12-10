@@ -208,6 +208,8 @@ $router->get('/register', [$authController, 'showRegister']);
 $router->post('/register', [$authController, 'register']);
 $router->get('/user', [$authController, 'profile']);
 $router->post('/user', [$authController, 'updateProfile']);
+$router->post('/user/avatar', [$authController, 'updateAvatar']);
+$router->get('/user/orders', [$authController, 'orders']);
 $router->post('/logout', [$authController, 'logout']);
 $router->post('/logout', [$authController, 'logout']);
 

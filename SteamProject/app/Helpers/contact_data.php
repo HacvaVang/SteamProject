@@ -24,7 +24,7 @@ function getContacts(): array
     if ($db) {
         try {
             $rows = [];
-            foreach ($db->query('SELECT id, name, email, phone, subject, message, status, created_at AS `date` FROM member1_contacts ORDER BY id DESC') as $row) {
+            foreach ($db->query('SELECT id, name, email, phone, subject, message, status, created_at AS `date` FROM site_contact_messages ORDER BY id DESC') as $row) {
                 $rows[(int) $row['id']] = normalizeContactRecord($row);
             }
             return $rows;
@@ -67,8 +67,8 @@ function saveContacts(array $data): bool
     if ($db) {
         try {
             $db->beginTransaction();
-            $db->exec('DELETE FROM member1_contacts');
-            $stmt = $db->prepare('INSERT INTO member1_contacts (id, name, email, phone, subject, message, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+            $db->exec('DELETE FROM site_contact_messages');
+            $stmt = $db->prepare('INSERT INTO site_contact_messages (id, name, email, phone, subject, message, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
             foreach ($data as $id => $c) {
                 $c = normalizeContactRecord($c);
                 $stmt->execute([(int) $id, $c['name'], $c['email'], $c['phone'], $c['subject'], $c['message'], $c['status'], $c['date'] ?: date('Y-m-d H:i:s')]);
@@ -86,7 +86,7 @@ function addContact(array $c): bool
     $db = siteContentDatabase();
     if ($db) {
         try {
-            $stmt = $db->prepare('INSERT INTO member1_contacts (name,email,phone,subject,message,status) VALUES (:name,:email,:phone,:subject,:message,\'unread\')');
+            $stmt = $db->prepare('INSERT INTO site_contact_messages (name,email,phone,subject,message,status) VALUES (:name,:email,:phone,:subject,:message,\'unread\')');
             return $stmt->execute([':name' => $c['name'], ':email' => $c['email'], ':phone' => $c['phone'], ':subject' => $c['subject'], ':message' => $c['message']]);
         } catch (Throwable $exception) { error_log('[site-content] Add contact: ' . $exception->getMessage()); return false; }
     }
@@ -101,7 +101,7 @@ function findContact(int $id): ?array
     if ($id <= 0) { return null; }
     $db = siteContentDatabase();
     if ($db) {
-        $stmt = $db->prepare('SELECT id,name,email,phone,subject,message,status,created_at AS `date` FROM member1_contacts WHERE id=:id');
+        $stmt = $db->prepare('SELECT id,name,email,phone,subject,message,status,created_at AS `date` FROM site_contact_messages WHERE id=:id');
         $stmt->execute([':id' => $id]);
         $row = $stmt->fetch();
         return is_array($row) ? normalizeContactRecord($row) : null;
@@ -113,7 +113,7 @@ function updateContactStatus(int $id, string $status): bool
     if ($id <= 0 || !isset(contactStatuses()[$status])) { return false; }
     $db = siteContentDatabase();
     if ($db) {
-        $stmt = $db->prepare('UPDATE member1_contacts SET status=:status WHERE id=:id');
+        $stmt = $db->prepare('UPDATE site_contact_messages SET status=:status WHERE id=:id');
         return $stmt->execute([':status' => $status, ':id' => $id]) && $stmt->rowCount() > 0;
     }
     return updateContactsJson(static function (&$data) use ($id, $status) {
@@ -126,7 +126,7 @@ function deleteContact(int $id): bool
     if ($id <= 0) { return false; }
     $db = siteContentDatabase();
     if ($db) {
-        $stmt = $db->prepare('DELETE FROM member1_contacts WHERE id=:id');
+        $stmt = $db->prepare('DELETE FROM site_contact_messages WHERE id=:id');
         return $stmt->execute([':id' => $id]) && $stmt->rowCount() > 0;
     }
     return updateContactsJson(static function (&$data) use ($id) {
@@ -139,7 +139,7 @@ function contactCounts(): array
     $totals = ['all' => 0, 'unread' => 0, 'read' => 0, 'replied' => 0];
     $db = siteContentDatabase();
     if ($db) {
-        foreach ($db->query('SELECT status,COUNT(*) AS total FROM member1_contacts GROUP BY status') as $r) {
+        foreach ($db->query('SELECT status,COUNT(*) AS total FROM site_contact_messages GROUP BY status') as $r) {
             $status = (string) $r['status'];
             if (isset($totals[$status])) { $totals[$status] = (int) $r['total']; $totals['all'] += (int) $r['total']; }
         }
@@ -163,12 +163,12 @@ function contactList(string $status, string $search, int $page, int $perPage = 8
             $params[':q1'] = $pattern; $params[':q2'] = $pattern; $params[':q3'] = $pattern;
         }
         $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
-        $count = $db->prepare('SELECT COUNT(*) FROM member1_contacts' . $whereSql);
+        $count = $db->prepare('SELECT COUNT(*) FROM site_contact_messages' . $whereSql);
         $count->execute($params);
         $total = (int) $count->fetchColumn();
         $pages = max(1, (int) ceil($total / $perPage));
         $page = min(max(1, $page), $pages);
-        $stmt = $db->prepare('SELECT id,name,email,phone,subject,message,status,created_at AS `date` FROM member1_contacts' . $whereSql . ' ORDER BY id DESC LIMIT :lim OFFSET :offset');
+        $stmt = $db->prepare('SELECT id,name,email,phone,subject,message,status,created_at AS `date` FROM site_contact_messages' . $whereSql . ' ORDER BY id DESC LIMIT :lim OFFSET :offset');
         foreach ($params as $name => $value) { $stmt->bindValue($name, $value); }
         $stmt->bindValue(':lim', $perPage, PDO::PARAM_INT);
         $stmt->bindValue(':offset', ($page - 1) * $perPage, PDO::PARAM_INT);

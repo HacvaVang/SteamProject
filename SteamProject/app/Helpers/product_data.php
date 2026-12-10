@@ -64,6 +64,20 @@ function normalizeStoreProduct(array $item): ?array
         return null;
     }
 
+    $steamAppId = null;
+    $steamAppIdRaw = $item['steam_app_id'] ?? null;
+    if ($steamAppIdRaw !== null && $steamAppIdRaw !== '') {
+        $steamAppId = filter_var(
+            $steamAppIdRaw,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]]
+        );
+        if ($steamAppId === false) {
+            return null;
+        }
+        $steamAppId = (int) $steamAppId;
+    }
+
     $basePrice = max(0, (int) ($item['base_price'] ?? $item['price'] ?? 0));
     $discountRaw = $item['discount_check'] ?? 0;
     $discount = is_numeric($discountRaw) ? (float) $discountRaw : 0.0;
@@ -115,6 +129,7 @@ function normalizeStoreProduct(array $item): ?array
 
     return [
         'game_id'        => $id,
+        'steam_app_id'   => $steamAppId === null ? null : (string) $steamAppId,
         'id'             => $id,
         'name'           => $name,
         'summary'        => trim((string) ($item['summary'] ?? '')),
@@ -153,10 +168,11 @@ function saveStoreProducts(array $products): bool
     $incomingIds = [];
     $upsertGame = $database->prepare(
         'INSERT INTO games
-            (game_id, name, description, image_url, base_price, final_price, discount_check, is_active)
+            (game_id, steam_app_id, name, description, image_url, base_price, final_price, discount_check, is_active)
          VALUES
-            (:game_id, :name, :description, :image_url, :base_price, :final_price, :discount_check, 1)
+            (:game_id, :steam_app_id, :name, :description, :image_url, :base_price, :final_price, :discount_check, 1)
          ON DUPLICATE KEY UPDATE
+            steam_app_id = VALUES(steam_app_id),
             name = VALUES(name),
             description = VALUES(description),
             image_url = VALUES(image_url),
@@ -178,6 +194,9 @@ function saveStoreProducts(array $products): bool
 
             $upsertGame->execute([
                 ':game_id' => $gameId,
+                ':steam_app_id' => $product['steam_app_id'] === null
+                    ? null
+                    : (int) $product['steam_app_id'],
                 ':name' => $product['name'],
                 ':description' => $product['description'],
                 ':image_url' => $product['image'],
@@ -263,6 +282,9 @@ function getStoreProducts(array $incomingProducts = []): array
 
         $item = [
             'game_id' => $gameId,
+            'steam_app_id' => $row['steam_app_id'] === null
+                ? null
+                : (string) $row['steam_app_id'],
             'name' => (string) $row['name'],
             'summary' => (string) ($row['description'] ?? ''),
             'description' => (string) ($row['description'] ?? ''),
@@ -289,6 +311,16 @@ function findStoreProductById(array $products, string $id): ?array
         }
     }
     return null;
+}
+
+function findStoreGameIdBySteamAppId(int $steamAppId): ?string
+{
+    $statement = getAppDatabaseConnection()->prepare(
+        'SELECT game_id FROM games WHERE steam_app_id = :steam_app_id LIMIT 1'
+    );
+    $statement->execute([':steam_app_id' => $steamAppId]);
+    $gameId = $statement->fetchColumn();
+    return $gameId === false ? null : (string) $gameId;
 }
 
 function generateNextProductId(array $products): string

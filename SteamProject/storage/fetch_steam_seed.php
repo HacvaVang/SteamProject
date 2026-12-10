@@ -1,17 +1,41 @@
 <?php
 declare(strict_types=1);
 
-$appIds = [
-    730,     // Counter-Strike 2
-    570,     // Dota 2
-    1245620, // ELDEN RING
-    413150,  // Stardew Valley
-    1091500, // Cyberpunk 2077
-    2868840, // Slay the Spire 2
-    312520, // Rain World
-    367520, // Hollow Knight
-    1030300, // Silk Song
-];
+$appListPath = __DIR__ . '/steam_app_ids.json';
+$appListJson = file_get_contents($appListPath);
+if ($appListJson === false) {
+    fwrite(STDERR, "Không đọc được danh sách Steam App ID: {$appListPath}\n");
+    exit(1);
+}
+
+try {
+    $appList = json_decode($appListJson, true, 512, JSON_THROW_ON_ERROR);
+} catch (JsonException $error) {
+    fwrite(STDERR, "Danh sách Steam App ID không phải JSON hợp lệ: {$error->getMessage()}\n");
+    exit(1);
+}
+
+if (!is_array($appList) || $appList === []) {
+    fwrite(STDERR, "Danh sách Steam App ID đang trống hoặc không hợp lệ.\n");
+    exit(1);
+}
+
+$appIds = [];
+foreach ($appList as $game) {
+    $appId = is_array($game)
+        ? filter_var($game['app_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+        : false;
+    if ($appId === false) {
+        fwrite(STDERR, "Mỗi mục trong danh sách cần có app_id là số nguyên dương.\n");
+        exit(1);
+    }
+    $appIds[] = (int) $appId;
+}
+
+if (count(array_unique($appIds)) !== count($appIds)) {
+    fwrite(STDERR, "Danh sách Steam App ID đang có mục trùng lặp.\n");
+    exit(1);
+}
 
 /**
  * Truy vấn IP qua DNS-over-HTTPS (Cloudflare / Google) khi DNS ISP bị chặn/lỗi.

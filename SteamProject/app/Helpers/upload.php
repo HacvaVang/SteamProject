@@ -27,10 +27,11 @@ function uploadImage(array $file, string $folder, string &$error): string
     @chmod($directory . '/' . $name, 0644);
     return '/public/uploads/' . $folder . '/' . $name;
 }
-function deleteUploadedImage(string $webPath): void
+function deleteUploadedImage(string $webPath, string $folder = 'site'): void
 {
-    $prefix = '/public/uploads/site/';
+    if (!preg_match('/^[a-z0-9_-]+$/', $folder)) { return; }
+    $prefix = '/public/uploads/' . $folder . '/';
     if (strpos($webPath, $prefix) !== 0 || basename($webPath) !== substr($webPath, strlen($prefix))) { return; }
-    $file = dirname(__DIR__, 2) . '/public/uploads/site/' . basename($webPath);
+    $file = dirname(__DIR__, 2) . '/public/uploads/' . $folder . '/' . basename($webPath);
     if (is_file($file)) { @unlink($file); }
 }
