@@ -3,8 +3,7 @@
 /* Per-product community hub.
    PHP (app/Helpers/news_hub.php) injects window.HUB = { game, games, news, articles, reviews, posts, ... }.
    Everything shown on this page is read from the MariaDB game_store database:
-     - game      the product being viewed (from ?game=<id>), or null to show the product chooser
-     - games     every product, used by the product chooser
+     - game      the product being viewed (from ?game=<id>); null only if the database could not be read
      - news      store announcements for this product (news + game_news tables)
      - articles  published editorial articles + approved comments (product_news tables)
      - reviews   member reviews for this product (reviews table)
@@ -14,7 +13,6 @@
    Comments are saved through /news/comment (articles) and /news/post-comment (community posts). */
 var HUB = window.HUB || {};
 var GAME = HUB.game || null;
-var ALL_GAMES = HUB.games || [];
 var TODAY = HUB.today || new Date().toISOString().slice(0, 10);
 var ITEMS = [];
 /* One tab only: every post (news, reviews, community posts) is shown in the same "Community" feed. */
@@ -74,7 +72,7 @@ function safeLink(url) { return typeof url === "string" && /^https?:\/\//i.test(
 /* One community_posts row (from HUB.posts) -> hub item. Every community post has kind "Community". */
 function postToItem(r) {
   var parsed = parseBody(r.body);
-  var extra = { postId: r.postId, pinned: !!r.pinned, comments: r.comments || [],
+  var extra = { postId: r.postId, comments: r.comments || [],
                 image: safeCommunityImage(r.image), video: safeLink(r.video) };
   if (parsed.sections) { extra.sections = parsed.sections; }
   var o = item(r.id, "Community", r.title, r.date, r.author, extra.comments.length, r.lastBy || r.author,
@@ -245,7 +243,6 @@ function section(title, node) {
   box.appendChild(node);
   return box;
 }
-function emptyNode() { return el("div", "emptyRow", "Nothing here yet."); }
 
 /* --- cards --- */
 function thumbBg(a) {
@@ -380,29 +377,6 @@ function renderAll(content) {
   startFeed(content, ITEMS.filter(function (i) { return skip.indexOf(i.id) === -1; }).sort(byPopular));
 }
 
-/* Shown at /news without a valid ?game=: pick the product whose hub you want. */
-function renderChooser(content) {
-  var msg = HUB.requested ? "That product could not be found. Pick one below."
-    : "Pick a product to see its news, reviews and community posts.";
-  content.appendChild(el("p", "chooserNote", msg));
-  var grid = el("div", "chooserGrid");
-  ALL_GAMES.forEach(function (g) {
-    var card = el("a", "chooserCard");
-    card.href = g.hubUrl;
-    var img = el("div", "chooserImg");
-    img.style.background = safeImg(g.image) ? "url('" + safeImg(g.image) + "') center / cover no-repeat" : gradient(hueOf(g.name));
-    card.appendChild(img);
-    var info = el("div", "chooserInfo");
-    info.appendChild(el("div", "chooserName", g.name));
-    info.appendChild(el("div", "mutedText", g.price));
-    if ((g.tags || []).length) { info.appendChild(tagChips(g.tags)); }
-    card.appendChild(info);
-    grid.appendChild(card);
-  });
-  if (!ALL_GAMES.length) { grid.appendChild(emptyNode()); }
-  content.appendChild(grid);
-}
-
 function render() {
   var content = document.getElementById("hubContent");
   content.textContent = "";
@@ -424,12 +398,9 @@ function initList() {
 
   var title = document.getElementById("gameTitle");
   var tabs = document.getElementById("catTabs");
-  if (!GAME) {
-    title.textContent = "Community Hubs";
-    document.title = "Steam Community :: Hubs";
+  if (!GAME) { /* only when the database could not be read (otherwise PHP redirects to /products) */
     tabs.hidden = true;
     showHubError(document.getElementById("hubContent"));
-    renderChooser(document.getElementById("hubContent"));
     return;
   }
 
@@ -685,8 +656,8 @@ function addComment(c) {
   renderComments();
 }
 
-/* Comment list + form. Article comments go to /news/comment and wait for admin approval;
-   community-post comments go to /news/post-comment and appear at once.
+/* Comment list + form. Article comments go to /news/comment, community-post comments to
+   /news/post-comment; either way the new comment appears at once.
    Store announcements and reviews have no comments in the database, so the section is hidden. */
 function initComments(it) {
   if (!it.articleId && !it.postId) { document.getElementById("comments").hidden = true; return; }
@@ -714,8 +685,7 @@ function initComments(it) {
       .then(function (res) {
         if (!res.ok) { error.textContent = res.j.message || "Could not send the comment."; return; }
         text.value = "";
-        if (res.j.comment) { addComment(res.j.comment); } /* community post: shown at once */
-        else { error.textContent = res.j.message || "Comment sent."; } /* article: waits for approval */
+        addComment(res.j.comment);
       })
       .catch(function () { error.textContent = "Could not reach the server."; })
       .then(function () { button.disabled = false; });
@@ -727,15 +697,9 @@ function initArticle() {
   var box = document.getElementById("article");
   box.textContent = "";
 
-  if (!GAME) {
-    document.getElementById("gameTitle").textContent = "Community Hubs";
+  if (!GAME) { /* only when the database could not be read */
     document.getElementById("comments").hidden = true;
-    box.appendChild(el("h1", "topicHeading", "Choose a product first"));
-    var chooseMsg = el("p", "mutedText", "Posts belong to a product hub. ");
-    var chooseLink = el("a", "", "Browse all product hubs");
-    chooseLink.href = "/news";
-    chooseMsg.appendChild(chooseLink);
-    box.appendChild(chooseMsg);
+    showHubError(box);
     return;
   }
 

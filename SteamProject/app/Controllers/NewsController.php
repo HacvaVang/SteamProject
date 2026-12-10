@@ -130,7 +130,7 @@ class NewsController
             )->fetchAll();
 
             $comments = $db->query(
-                "SELECT cm.comment_id, cm.article_id, cm.content, cm.status, cm.created_at,
+                "SELECT cm.comment_id, cm.article_id, cm.content, cm.created_at,
                         COALESCE(u.user_name, cm.guest_name, 'Guest') AS display_user,
                         a.title AS article_title, a.game_id
                  FROM product_news_comments cm
@@ -153,13 +153,12 @@ class NewsController
                     'user' => $row['display_user'],
                     'text' => $row['content'],
                     'date' => $row['created_at'],
-                    'status' => $row['status'],
                 ];
             }, $comments);
 
             $posts = $db->query(
                 "SELECT p.post_id, p.game_id, g.name AS game_name, p.title, p.body,
-                        p.external_video_url, p.is_pinned, p.status, p.created_at,
+                        p.external_video_url, p.created_at,
                         COALESCE(NULLIF(u.display_name, ''), u.user_name) AS author_name,
                         (SELECT COUNT(*) FROM community_post_comments cc WHERE cc.post_id = p.post_id) AS comment_count
                  FROM community_posts p
@@ -168,7 +167,7 @@ class NewsController
                  ORDER BY p.created_at DESC, p.post_id DESC"
             )->fetchAll();
             $postComments = $db->query(
-                "SELECT c.comment_id, c.post_id, c.content, c.status, c.created_at,
+                "SELECT c.comment_id, c.post_id, c.content, c.created_at,
                         COALESCE(NULLIF(u.display_name, ''), u.user_name) AS display_user,
                         p.title AS post_title, p.game_id
                  FROM community_post_comments c
@@ -186,8 +185,6 @@ class NewsController
                     'excerpt' => mb_substr(trim(preg_replace('/\s+/', ' ', (string) $row['body']) ?? ''), 0, 160),
                     'body' => (string) $row['body'],
                     'video' => (string) ($row['external_video_url'] ?? ''),
-                    'pinned' => (bool) $row['is_pinned'],
-                    'status' => $row['status'],
                     'author' => $row['author_name'],
                     'date' => substr((string) $row['created_at'], 0, 10),
                     'commentCount' => (int) $row['comment_count'],
@@ -202,7 +199,6 @@ class NewsController
                     'text' => $row['content'],
                     'postTitle' => $row['post_title'],
                     'date' => substr((string) $row['created_at'], 0, 16),
-                    'status' => $row['status'],
                 ];
             }, $postComments);
 
@@ -345,32 +341,21 @@ class NewsController
         $this->json(['ok' => true, 'message' => 'Đã xóa bài viết và các bình luận liên quan.']);
     }
 
+    /** Admin: delete a comment on a news article. */
     public function moderateComment(): void
     {
         $this->requireAdmin();
         $id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT);
-        $action = (string) ($_POST['action'] ?? '');
-        if (!$id || $id < 1) $this->json(['ok' => false, 'message' => 'ID bình luận không hợp lệ.'], 422);
-        $db = $this->db();
-        if ($action === 'delete') {
-            $statement = $db->prepare('DELETE FROM product_news_comments WHERE comment_id = ?');
-            $statement->execute([$id]);
-        } elseif (in_array($action, ['pending', 'approved', 'hidden', 'removed'], true)) {
-            $moderatorId = $this->authorId();
-            $statement = $db->prepare(
-                'UPDATE product_news_comments SET status=?, moderated_by=?, moderated_at=NOW() WHERE comment_id=?'
-            );
-            $statement->execute([$action, $moderatorId, $id]);
-        } else {
+        if (!$id || $id < 1 || ($_POST['action'] ?? '') !== 'delete') {
             $this->json(['ok' => false, 'message' => 'Thao tác bình luận không hợp lệ.'], 422);
         }
-        $this->json(['ok' => true, 'message' => 'Đã cập nhật bình luận.']);
+        $this->db()->prepare('DELETE FROM product_news_comments WHERE comment_id = ?')->execute([$id]);
+        $this->json(['ok' => true, 'message' => 'Đã xóa bình luận.']);
     }
 
     /**
-     * Public endpoint: a signed-in visitor comments on a published article.
-     * The comment is stored as `pending` and shows up after an admin approves it
-     * in /admin/news (Bình luận tab).
+     * Public endpoint: a signed-in member comments on a published article.
+     * The comment is shown at once; the admin can edit or delete it in /admin/news.
      */
     public function comment(): void
     {
@@ -419,17 +404,16 @@ class NewsController
             }
 
             $insert = $db->prepare(
-                "INSERT INTO product_news_comments (article_id, account_id, guest_name, content, status)
-                 VALUES (?, ?, ?, ?, 'pending')"
+                "INSERT INTO product_news_comments (article_id, account_id, content, status) VALUES (?, ?, ?, 'approved')"
             );
-            $insert->execute([
-                $articleId,
-                $accountId,
-                null,
-                $content,
-            ]);
+            $insert->execute([$articleId, $accountId, $content]);
             $_SESSION['news_last_comment'] = $now;
-            $this->json(['ok' => true, 'message' => 'Bình luận đã được gửi và sẽ hiển thị sau khi quản trị viên duyệt.']);
+            $this->json(['ok' => true, 'message' => 'Comment posted.', 'comment' => [
+                'id' => (int) $db->lastInsertId(),
+                'user' => hubSessionUserName(),
+                'date' => gmdate('Y-m-d'),
+                'text' => $content,
+            ]]);
         } catch (PDOException $error) {
             error_log('News comment error: ' . $error->getMessage());
             $this->json(['ok' => false, 'message' => 'Không thể lưu bình luận vào database.'], 500);
@@ -511,50 +495,32 @@ class NewsController
         }
     }
 
-    /** Admin: change the status / pin state of, or delete, a community post. */
+    /** Admin: delete a community post (its comments are deleted with it). */
     public function moderatePost(): void
     {
         $this->requireAdmin();
         $id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT);
-        $action = (string) ($_POST['action'] ?? '');
-        if (!$id || $id < 1) {
-            $this->json(['ok' => false, 'message' => 'ID bài đăng không hợp lệ.'], 422);
-        }
-        $db = $this->db();
-        if ($action === 'delete') {
-            $db->prepare('DELETE FROM community_posts WHERE post_id = ?')->execute([$id]);
-        } elseif ($action === 'pin' || $action === 'unpin') {
-            $db->prepare('UPDATE community_posts SET is_pinned = ? WHERE post_id = ?')->execute([$action === 'pin' ? 1 : 0, $id]);
-        } elseif (in_array($action, ['published', 'pending', 'hidden', 'removed'], true)) {
-            $db->prepare('UPDATE community_posts SET status = ? WHERE post_id = ?')->execute([$action, $id]);
-        } else {
+        if (!$id || $id < 1 || ($_POST['action'] ?? '') !== 'delete') {
             $this->json(['ok' => false, 'message' => 'Thao tác bài đăng không hợp lệ.'], 422);
         }
-        $this->json(['ok' => true, 'message' => 'Đã cập nhật bài đăng.']);
+        $this->db()->prepare('DELETE FROM community_posts WHERE post_id = ?')->execute([$id]);
+        $this->json(['ok' => true, 'message' => 'Đã xóa bài đăng.']);
     }
 
-    /** Admin: change the status of, or delete, a community comment. */
+    /** Admin: delete a comment on a community post. */
     public function moderatePostComment(): void
     {
         $this->requireAdmin();
         $id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT);
-        $action = (string) ($_POST['action'] ?? '');
-        if (!$id || $id < 1) {
-            $this->json(['ok' => false, 'message' => 'ID bình luận không hợp lệ.'], 422);
-        }
-        $db = $this->db();
-        if ($action === 'delete') {
-            $db->prepare('DELETE FROM community_post_comments WHERE comment_id = ?')->execute([$id]);
-        } elseif (in_array($action, ['published', 'pending', 'hidden', 'removed'], true)) {
-            $db->prepare('UPDATE community_post_comments SET status = ? WHERE comment_id = ?')->execute([$action, $id]);
-        } else {
+        if (!$id || $id < 1 || ($_POST['action'] ?? '') !== 'delete') {
             $this->json(['ok' => false, 'message' => 'Thao tác bình luận không hợp lệ.'], 422);
         }
-        $this->json(['ok' => true, 'message' => 'Đã cập nhật bình luận.']);
+        $this->db()->prepare('DELETE FROM community_post_comments WHERE comment_id = ?')->execute([$id]);
+        $this->json(['ok' => true, 'message' => 'Đã xóa bình luận.']);
     }
 
     /**
-     * Admin: create or edit a community post (title, body, optional video link, pin, status).
+     * Admin: create or edit a community post (title, body, optional video link).
      * New posts are written under the admin's own account; edits keep the original author.
      */
     public function savePost(): void
@@ -566,8 +532,6 @@ class NewsController
             $gameId = filter_var($_POST['game_id'] ?? '', FILTER_VALIDATE_INT);
             $title = trim((string) ($_POST['title'] ?? ''));
             $body = trim(str_replace(["\r\n", "\r"], "\n", (string) ($_POST['body'] ?? '')));
-            $status = (string) ($_POST['status'] ?? 'published');
-            $pinned = !empty($_POST['pinned']) ? 1 : 0;
 
             $check = $db->prepare('SELECT game_id FROM games WHERE game_id = ? AND is_active = 1');
             $check->execute([(int) $gameId]);
@@ -579,9 +543,6 @@ class NewsController
             }
             if (mb_strlen($body) < 10 || mb_strlen($body) > 10000) {
                 $this->json(['ok' => false, 'message' => 'Nội dung phải từ 10 đến 10.000 ký tự.'], 422);
-            }
-            if (!in_array($status, ['published', 'pending', 'hidden', 'removed'], true)) {
-                $this->json(['ok' => false, 'message' => 'Trạng thái bài đăng không hợp lệ.'], 422);
             }
 
             // Optional video link, allowed on any community post.
@@ -599,14 +560,14 @@ class NewsController
                 }
                 $db->prepare(
                     'UPDATE community_posts SET game_id=?, title=?, body=?,
-                     external_video_url=?, is_pinned=?, status=? WHERE post_id=?'
-                )->execute([(int) $gameId, $title, $body, $video, $pinned, $status, $id]);
+                     external_video_url=? WHERE post_id=?'
+                )->execute([(int) $gameId, $title, $body, $video, $id]);
             } else {
                 $db->prepare(
                     'INSERT INTO community_posts
-                     (game_id, account_id, post_type, title, body, external_video_url, is_pinned, status)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-                )->execute([(int) $gameId, $this->authorId(), self::COMMUNITY_POST_TYPE, $title, $body, $video, $pinned, $status]);
+                     (game_id, account_id, post_type, title, body, external_video_url, status)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)'
+                )->execute([(int) $gameId, $this->authorId(), self::COMMUNITY_POST_TYPE, $title, $body, $video, 'published']);
                 $id = (int) $db->lastInsertId();
             }
             $this->json(['ok' => true, 'message' => 'Đã lưu bài đăng.', 'id' => $id]);
@@ -617,9 +578,8 @@ class NewsController
     }
 
     /**
-     * Admin: create or edit one comment, on an editorial article (source=article) or on a
-     * community post (source=post). A new comment is written under the admin's account and
-     * attached to target_id; editing changes only the text and the status.
+     * Admin: edit the text of a comment (on a news article: source=article, or on a community
+     * post: source=post), or add a new comment to a community post (target_id) under the admin's account.
      */
     public function saveComment(): void
     {
@@ -630,7 +590,6 @@ class NewsController
             $id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT) ?: 0;
             $targetId = filter_var($_POST['target_id'] ?? '', FILTER_VALIDATE_INT) ?: 0;
             $content = trim((string) ($_POST['content'] ?? ''));
-            $status = (string) ($_POST['status'] ?? 'published');
 
             if (!in_array($source, ['article', 'post'], true)) {
                 $this->json(['ok' => false, 'message' => 'Nguồn bình luận không hợp lệ.'], 422);
@@ -638,58 +597,26 @@ class NewsController
             if (mb_strlen($content) < 3 || mb_strlen($content) > 2000) {
                 $this->json(['ok' => false, 'message' => 'Bình luận phải từ 3 đến 2000 ký tự.'], 422);
             }
-
-            // The page says "published" for a visible comment; article comments store it as "approved".
-            if ($source === 'article') {
-                $table = 'product_news_comments';
-                $parentTable = 'product_news';
-                $parentColumn = 'article_id';
-                if ($status === 'published') $status = 'approved';
-                $allowed = ['pending', 'approved', 'hidden', 'removed'];
-            } else {
-                $table = 'community_post_comments';
-                $parentTable = 'community_posts';
-                $parentColumn = 'post_id';
-                if ($status === 'approved') $status = 'published';
-                $allowed = ['published', 'pending', 'hidden', 'removed'];
-            }
-            if (!in_array($status, $allowed, true)) {
-                $this->json(['ok' => false, 'message' => 'Trạng thái bình luận không hợp lệ.'], 422);
-            }
+            $table = $source === 'article' ? 'product_news_comments' : 'community_post_comments';
 
             if ($id > 0) {
-                $exists = $db->prepare("SELECT comment_id FROM {$table} WHERE comment_id = ?");
-                $exists->execute([$id]);
-                if (!$exists->fetchColumn()) {
-                    $this->json(['ok' => false, 'message' => 'Không tìm thấy bình luận cần sửa.'], 404);
-                }
-                if ($source === 'article') {
-                    $db->prepare('UPDATE product_news_comments SET content=?, status=?, moderated_by=?, moderated_at=NOW() WHERE comment_id=?')
-                        ->execute([$content, $status, $this->authorId(), $id]);
-                } else {
-                    $db->prepare('UPDATE community_post_comments SET content=?, status=? WHERE comment_id=?')
-                        ->execute([$content, $status, $id]);
+                $update = $db->prepare("UPDATE {$table} SET content = ? WHERE comment_id = ?");
+                $update->execute([$content, $id]);
+                if ($update->rowCount() === 0) {
+                    $exists = $db->prepare("SELECT comment_id FROM {$table} WHERE comment_id = ?");
+                    $exists->execute([$id]);
+                    if (!$exists->fetchColumn()) {
+                        $this->json(['ok' => false, 'message' => 'Không tìm thấy bình luận cần sửa.'], 404);
+                    }
                 }
             } else {
-                if ($targetId < 1) {
-                    $this->json(['ok' => false, 'message' => 'Hãy chọn bài viết hoặc bài đăng để bình luận.'], 422);
-                }
-                $parent = $db->prepare("SELECT {$parentColumn} FROM {$parentTable} WHERE {$parentColumn} = ?");
+                $parent = $db->prepare('SELECT post_id FROM community_posts WHERE post_id = ?');
                 $parent->execute([$targetId]);
-                if (!$parent->fetchColumn()) {
-                    $this->json(['ok' => false, 'message' => 'Không tìm thấy bài viết hoặc bài đăng được chọn.'], 404);
+                if ($source !== 'post' || !$parent->fetchColumn()) {
+                    $this->json(['ok' => false, 'message' => 'Hãy chọn một bài đăng cộng đồng để bình luận.'], 422);
                 }
-                $adminId = $this->authorId();
-                if ($source === 'article') {
-                    $db->prepare(
-                        'INSERT INTO product_news_comments (article_id, account_id, content, status, moderated_by, moderated_at)
-                         VALUES (?, ?, ?, ?, ?, NOW())'
-                    )->execute([$targetId, $adminId, $content, $status, $adminId]);
-                } else {
-                    $db->prepare(
-                        'INSERT INTO community_post_comments (post_id, account_id, content, status) VALUES (?, ?, ?, ?)'
-                    )->execute([$targetId, $adminId, $content, $status]);
-                }
+                $db->prepare("INSERT INTO community_post_comments (post_id, account_id, content, status) VALUES (?, ?, ?, 'published')")
+                   ->execute([$targetId, $this->authorId(), $content]);
                 $id = (int) $db->lastInsertId();
             }
             $this->json(['ok' => true, 'message' => 'Đã lưu bình luận.', 'id' => $id]);

@@ -13,11 +13,10 @@ $isAdmin = isAdminUser($sessionUser);
 $adminPage = 'news';
 $adminCrumb = ['Content'];
 $adminHeading = 'Quản lý tin tức';
-$adminBackLink = ['label' => 'Xem trang tin tức', 'href' => '/news'];
+$adminBackLink = ['label' => 'Quay lại Store', 'href' => '/products'];
 ob_start();
 ?>
 <div class="flex flex-wrap items-center gap-2">
-  <a href="/news" class="adminButton adminButtonSecondary">Xem trang tin tức</a>
   <?php if ($isAdmin): ?>
     <button type="button" class="adminButton adminButtonPrimary" data-post-new>+ Thêm bài đăng</button>
   <?php endif; ?>
@@ -33,7 +32,7 @@ $adminActionsHtml = ob_get_clean();
           <p>Trang quản lý tin tức chỉ dành cho tài khoản có quyền Admin.</p>
           <div class="adminLockedActions">
             <a href="/login" class="adminButton adminButtonPrimary">Đăng nhập tài khoản Admin</a>
-            <a href="/news" class="adminButton adminButtonSecondary">Quay lại trang tin tức</a>
+            <a href="/products" class="adminButton adminButtonSecondary">Quay lại cửa hàng</a>
           </div>
         </div>
       </section>
@@ -65,7 +64,7 @@ $adminActionsHtml = ob_get_clean();
           <div class="adminPanelHeader adminCatalogHeader">
             <div>
               <h2 class="adminFormHeading" id="postsHeading">Tất cả bài đăng cộng đồng</h2>
-              <p>Thêm, sửa, ẩn, ghim hoặc xóa bài đăng cộng đồng trong hub của từng game.</p>
+              <p>Thêm, sửa hoặc xóa bài đăng cộng đồng trong hub của từng game.</p>
             </div>
             <button type="button" class="adminButton adminButtonPrimary" data-post-new>+ Thêm bài đăng</button>
           </div>
@@ -74,13 +73,6 @@ $adminActionsHtml = ob_get_clean();
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2"/></svg>
               <input type="search" id="postSearch" class="adminSearchInput" placeholder="Tìm tiêu đề, nội dung, tác giả..." aria-label="Tìm kiếm bài đăng">
             </label>
-            <select class="adminStatusFilter" id="postStatusFilter" aria-label="Lọc trạng thái bài đăng">
-              <option value="">Tất cả trạng thái</option>
-              <option value="published">Đang hiển thị</option>
-              <option value="pending">Chờ duyệt</option>
-              <option value="hidden">Đã ẩn</option>
-              <option value="removed">Đã gỡ</option>
-            </select>
           </form>
           <div class="adminTableWrap">
             <table class="adminTable adminNewsTable">
@@ -88,7 +80,6 @@ $adminActionsHtml = ob_get_clean();
                 <tr>
                   <th scope="col">Bài đăng</th>
                   <th scope="col">Game</th>
-                  <th scope="col">Trạng thái</th>
                   <th scope="col">Bình luận</th>
                   <th scope="col"><span class="visuallyHidden">Thao tác</span></th>
                 </tr>
@@ -104,7 +95,7 @@ $adminActionsHtml = ob_get_clean();
           <div class="adminPanelHeader adminCatalogHeader">
             <div>
               <h2 class="adminFormHeading" id="commentsHeading">Bình luận theo sản phẩm</h2>
-              <p>Thêm, sửa, ẩn hoặc xóa bình luận của một sản phẩm, chủ yếu là bình luận trên bài đăng cộng đồng.</p>
+              <p>Thêm, sửa hoặc xóa bình luận trên bài viết và bài đăng cộng đồng của một sản phẩm.</p>
             </div>
           </div>
           <div class="adminEmptyState" id="commentPickHint">Tìm và chọn một sản phẩm ở phía trên để xem toàn bộ bình luận của sản phẩm đó.</div>
@@ -122,13 +113,6 @@ $adminActionsHtml = ob_get_clean();
                 <option value="article">Bài viết</option>
                 <option value="post">Bài đăng cộng đồng</option>
               </select>
-              <select class="adminStatusFilter" id="commentStatusFilter" aria-label="Lọc trạng thái bình luận">
-                <option value="">Tất cả trạng thái</option>
-                <option value="published">Đang hiển thị</option>
-                <option value="pending">Chờ duyệt</option>
-                <option value="hidden">Đã ẩn</option>
-                <option value="removed">Đã gỡ</option>
-              </select>
             </form>
             <div class="adminTableWrap">
               <table class="adminTable adminNewsTable">
@@ -137,7 +121,6 @@ $adminActionsHtml = ob_get_clean();
                     <th scope="col">Người dùng</th>
                     <th scope="col">Nội dung</th>
                     <th scope="col">Bài viết / bài đăng</th>
-                    <th scope="col">Trạng thái</th>
                     <th scope="col"><span class="visuallyHidden">Thao tác</span></th>
                   </tr>
                 </thead>
@@ -186,16 +169,6 @@ $adminActionsHtml = ob_get_clean();
                 <select id="pGame" class="adminSelect"></select>
                 <p class="adminFieldError" data-error-for="pGame" role="alert"></p>
               </div>
-              <div class="adminField">
-                <label for="pStatus">Trạng thái</label>
-                <select id="pStatus" class="adminSelect">
-                  <option value="published">Đang hiển thị</option>
-                  <option value="pending">Chờ duyệt</option>
-                  <option value="hidden">Đã ẩn</option>
-                  <option value="removed">Đã gỡ</option>
-                </select>
-              </div>
-              <label class="adminCheckRow"><input type="checkbox" id="pPinned"> Ghim bài đăng lên đầu</label>
             </section>
           </aside>
         </div>
@@ -223,14 +196,7 @@ $adminActionsHtml = ob_get_clean();
         <div class="adminNewsMain adminCommentEditorBody">
           <div id="cTargetPicker">
             <div class="adminField">
-              <label for="cSource">Bình luận cho *</label>
-              <select id="cSource" class="adminSelect">
-                <option value="post">Bài đăng cộng đồng</option>
-                <option value="article">Bài viết</option>
-              </select>
-            </div>
-            <div class="adminField">
-              <label for="cTarget">Chọn bài *</label>
+              <label for="cTarget">Bài đăng cộng đồng *</label>
               <select id="cTarget" class="adminSelect"></select>
               <p class="adminFieldError" data-error-for="cTarget" role="alert"></p>
             </div>
@@ -241,18 +207,9 @@ $adminActionsHtml = ob_get_clean();
             <textarea id="cContent" rows="5" maxlength="2000" placeholder="3–2000 ký tự"></textarea>
             <p class="adminFieldError" data-error-for="cContent" role="alert"></p>
           </div>
-          <div class="adminField">
-            <label for="cStatus">Trạng thái</label>
-            <select id="cStatus" class="adminSelect">
-              <option value="published">Đang hiển thị</option>
-              <option value="pending">Chờ duyệt</option>
-              <option value="hidden">Đã ẩn</option>
-              <option value="removed">Đã gỡ</option>
-            </select>
-          </div>
         </div>
         <div class="adminFormFooter">
-          <span class="adminFormHint">Khi sửa, người đăng ban đầu được giữ nguyên; chỉ nội dung và trạng thái thay đổi.</span>
+          <span class="adminFormHint">Khi sửa, người đăng ban đầu được giữ nguyên; chỉ nội dung thay đổi.</span>
           <div class="adminRowActions">
             <button type="button" class="adminButton adminButtonSecondary" data-editor-cancel>Hủy</button>
             <button type="submit" class="adminButton adminButtonPrimary" id="commentSaveBtn">Lưu bình luận</button>

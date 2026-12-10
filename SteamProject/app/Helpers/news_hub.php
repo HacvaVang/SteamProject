@@ -57,7 +57,6 @@ function hubGameSummary(array $product): array
         'reviewCount' => (int) ($product['review_count'] ?? 0),
         'image'       => resolveProductImage((string) ($product['image_url'] ?? ''), $id),
         'storeUrl'    => '/product?id=' . rawurlencode($id),
-        'hubUrl'      => '/news?game=' . rawurlencode($id),
     ];
 }
 
@@ -221,7 +220,6 @@ function hubMapPost(array $row, array $comments = []): array
         'body'    => (string) $row['body'],
         'author'  => (string) $row['author_name'],
         'date'    => $created,
-        'pinned'  => (bool) $row['is_pinned'],
         'image'   => (string) ($row['media_path'] ?? ''),
         'video'   => (string) ($row['external_video_url'] ?? ''),
         'lastBy'  => $last ? $last['user'] : (string) $row['author_name'],
@@ -239,7 +237,7 @@ function getHubPosts(string $gameId): array
     $db = hubDb();
     $statement = $db->prepare(
         "SELECT p.post_id, p.title, p.body,
-                p.external_video_url, p.is_pinned, p.created_at,
+                p.external_video_url, p.created_at,
                 COALESCE(NULLIF(u.display_name, ''), u.user_name) AS author_name,
                 m.storage_path AS media_path
          FROM community_posts p
@@ -299,16 +297,13 @@ function hubSessionUserName(): string
 }
 
 /**
- * Everything news.js needs. `game` is null when no (valid) ?game= was given,
- * in which case the page shows a product chooser built from `games`.
- * `error` is set when the database could not be read.
+ * Everything news.js needs for one product (?game=<id>). `game` is null when no valid id
+ * was given (the view then redirects to /products). `error` is set when the database could not be read.
  */
 function buildNewsHubPayload(): array
 {
     $payload = [
         'game'      => null,
-        'requested' => false,
-        'games'     => [],
         'news'      => [],
         'articles'  => [],
         'reviews'   => [],
@@ -322,10 +317,7 @@ function buildNewsHubPayload(): array
     try {
         $products = getHubProducts();
         $summaries = array_map('hubGameSummary', $products);
-        $payload['games'] = $summaries;
-
         $requested = trim((string) ($_GET['game'] ?? ''));
-        $payload['requested'] = $requested !== '';
 
         if ($requested !== '' && ctype_digit($requested) && strlen($requested) <= 9) {
             $requestedId = (string) (int) $requested;
