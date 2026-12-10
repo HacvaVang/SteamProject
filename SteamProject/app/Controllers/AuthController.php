@@ -3,6 +3,8 @@
 require_once BASE_PATH . '/app/Models/Users.php';
 require_once BASE_PATH . '/app/Helpers/csrf.php';
 require_once BASE_PATH . '/app/Helpers/auth.php';
+require_once BASE_PATH . '/app/Helpers/store_commerce.php';
+require_once BASE_PATH . '/app/Helpers/upload.php';
 
 class AuthController
 {
@@ -242,6 +244,101 @@ class AuthController
         $content = ob_get_clean();
         $pageTitle = 'SteamProject - Tài khoản';
         require BASE_PATH . '/app/Views/layouts/main.php';
+    }
+
+    public function orders(): void
+    {
+        $sessionUser = currentAuthenticatedUser();
+        if ($sessionUser === null) {
+            $this->redirect('/login');
+        }
+
+        try {
+            $orders = getStoreOrdersForAccount((int) $sessionUser['account_id']);
+        } catch (PDOException $error) {
+            error_log('Unable to load account order history: ' . $error->getMessage());
+            http_response_code(500);
+            echo 'Không thể tải lịch sử đơn hàng lúc này.';
+            return;
+        }
+
+        $authError = $this->takeFlash('auth_error');
+        $authNotice = $this->takeFlash('auth_notice');
+        $activeUserSection = 'orders';
+        ob_start();
+        require BASE_PATH . '/app/Views/user/orders.php';
+        $content = ob_get_clean();
+        $pageTitle = 'SteamProject - Đơn hàng của tôi';
+        require BASE_PATH . '/app/Views/layouts/main.php';
+    }
+
+    public function updateAvatar(): void
+    {
+        $sessionUser = currentAuthenticatedUser();
+        if ($sessionUser === null) {
+            $this->redirect('/login');
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_check()) {
+            http_response_code(403);
+            echo 'Yêu cầu không hợp lệ hoặc phiên đã hết hạn. Vui lòng tải lại trang.';
+            return;
+        }
+
+        $uploadError = '';
+        $avatarPath = uploadImage(
+            $_FILES['avatar'] ?? ['error' => UPLOAD_ERR_NO_FILE],
+            'avatars',
+            $uploadError
+        );
+        if ($uploadError !== '' || $avatarPath === '') {
+            $this->flashAndRedirect('/user', [
+                'auth_error' => $uploadError !== '' ? $uploadError : 'Vui lòng chọn ảnh đại diện.',
+            ]);
+        }
+
+        $absolutePath = BASE_PATH . $avatarPath;
+        $imageInfo = @getimagesize($absolutePath);
+        $mimeType = (new finfo(FILEINFO_MIME_TYPE))->file($absolutePath);
+        $fileSize = filesize($absolutePath);
+        if (
+            !is_array($imageInfo)
+            || !is_string($mimeType)
+            || !str_starts_with($mimeType, 'image/')
+            || $fileSize === false
+        ) {
+            deleteUploadedImage($avatarPath, 'avatars');
+            $this->flashAndRedirect('/user', [
+                'auth_error' => 'Không thể xác thực ảnh đại diện đã tải lên.',
+            ]);
+        }
+
+        $rawName = str_replace('\\', '/', (string) ($_FILES['avatar']['name'] ?? 'avatar'));
+        $originalName = mb_substr(basename($rawName), 0, 255);
+        try {
+            $oldAvatarPath = (new User())->updateAvatar(
+                (int) $sessionUser['account_id'],
+                [
+                    'storage_path' => $avatarPath,
+                    'original_name' => $originalName,
+                    'mime_type' => $mimeType,
+                    'file_size' => (int) $fileSize,
+                    'width' => (int) $imageInfo[0],
+                    'height' => (int) $imageInfo[1],
+                    'alt_text' => (string) ($sessionUser['name'] ?? $sessionUser['username']),
+                ]
+            );
+        } catch (PDOException | RuntimeException $error) {
+            deleteUploadedImage($avatarPath, 'avatars');
+            error_log('Unable to update account avatar: ' . $error->getMessage());
+            $this->flashAndRedirect('/user', [
+                'auth_error' => 'Không thể lưu ảnh đại diện lúc này. Vui lòng thử lại sau.',
+            ]);
+        }
+
+        if ($oldAvatarPath !== null && $oldAvatarPath !== '') {
+            deleteUploadedImage($oldAvatarPath, 'avatars');
+        }
+        $this->flashAndRedirect('/user', ['auth_notice' => 'Đã cập nhật ảnh đại diện.']);
     }
 
     public function updateProfile(): void

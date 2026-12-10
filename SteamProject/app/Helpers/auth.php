@@ -20,9 +20,10 @@ function currentAuthenticatedUser(): ?array
     }
 
     $statement = getAppDatabaseConnection()->prepare(
-        "SELECT u.account_id, u.user_name, u.email, u.display_name, r.role_key
+        "SELECT u.account_id, u.user_name, u.email, u.display_name, m.storage_path AS avatar_url, r.role_key
          FROM users u
          JOIN roles r ON r.role_id = u.role_id
+         LEFT JOIN media m ON m.media_id = u.avatar_media_id
          WHERE u.account_id = :account_id AND u.status = 'active'
          LIMIT 1"
     );
@@ -39,6 +40,7 @@ function currentAuthenticatedUser(): ?array
         'username' => (string) $account['user_name'],
         'name' => (string) ($account['display_name'] ?: $account['user_name']),
         'email' => (string) $account['email'],
+        'avatar_url' => $account['avatar_url'] === null ? null : (string) $account['avatar_url'],
         'role' => (string) $account['role_key'],
     ];
 }

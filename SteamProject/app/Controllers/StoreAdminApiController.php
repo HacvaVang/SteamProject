@@ -37,11 +37,43 @@ class StoreAdminApiController
         }
         $action = (string) ($payload['action'] ?? '');
         $id = trim((string) ($payload['id'] ?? ''));
+        $requestedSteamAppId = null;
+        if (array_key_exists('steam_app_id', $payload) && $payload['steam_app_id'] !== null && $payload['steam_app_id'] !== '') {
+            $requestedSteamAppId = filter_var(
+                $payload['steam_app_id'],
+                FILTER_VALIDATE_INT,
+                ['options' => ['min_range' => 1]]
+            );
+            if ($requestedSteamAppId === false) {
+                $this->respond(['ok' => false, 'message' => 'Steam App ID không hợp lệ.'], 422);
+                return;
+            }
+        }
         $index = null;
         foreach ($products as $productIndex => $product) {
             if ((string) ($product['game_id'] ?? '') === $id) {
                 $index = $productIndex;
                 break;
+            }
+        }
+        $reactivateGameId = null;
+        if ($action === 'create' && $requestedSteamAppId !== null) {
+            foreach ($products as $productIndex => $product) {
+                if ((string) ($product['steam_app_id'] ?? '') === (string) $requestedSteamAppId) {
+                    $index = $productIndex;
+                    $id = (string) $product['game_id'];
+                    break;
+                }
+            }
+
+            if ($index === null) {
+                try {
+                    $reactivateGameId = findStoreGameIdBySteamAppId((int) $requestedSteamAppId);
+                } catch (PDOException $error) {
+                    error_log('Unable to check Steam App ID before import: ' . $error->getMessage());
+                    $this->respond(['ok' => false, 'message' => 'Không thể kiểm tra Steam App ID.'], 500);
+                    return;
+                }
             }
         }
 
@@ -79,8 +111,12 @@ class StoreAdminApiController
                 return;
             }
 
+            $steamAppId = $requestedSteamAppId ?? ($existing['steam_app_id'] ?? null);
             $record = [
-                'game_id' => $index === null ? generateNextProductId($products) : $id,
+                'game_id' => $index === null
+                    ? ($reactivateGameId ?? generateNextProductId($products))
+                    : $id,
+                'steam_app_id' => $steamAppId,
                 'name' => $name,
                 'summary' => trim((string) ($payload['summary'] ?? $existing['summary'] ?? '')),
                 'description' => trim((string) ($payload['description'] ?? $existing['description'] ?? '')),

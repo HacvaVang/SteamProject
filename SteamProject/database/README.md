@@ -27,6 +27,7 @@ This is a fresh MySQL 8 database foundation for the full game-store/community ap
 5. The catalog and commerce helpers load `database/db_connect.php` and call `getAppDatabaseConnection()`.
 
 For an existing `game_store` database, apply `database/migration_support_content.sql` once to add `faq_articles`, `qa_questions`, and `qa_answers` without recreating the database.
+For an existing `store_orders` table, apply `database/migration_store_orders_account.sql` once to associate new checkouts with accounts. The commerce helper also adds this column on first use when it is missing; older orders remain unassigned because they were stored only by session.
 
 ## Main relationships
 
@@ -44,6 +45,24 @@ For an existing `game_store` database, apply `database/migration_support_content
 ## Important integration notes
 
 The catalog adapter uses MySQL upserts and `INSERT IGNORE`, and products missing from a catalog sync are soft-deactivated (`is_active = 0`) to preserve references from reviews, orders, and community content. The Steam fetch script writes a MySQL/MariaDB seeder to `storage/seeders.sql`; import it after this schema with `mysql -u root -p game_store < storage/seeders.sql`.
+
+## Import games through the Admin API
+
+`storage/steam_app_ids.json` is the shared list used by both Steam import scripts. It includes the existing catalog IDs and several additional examples. To preview Steam data without changing the database:
+
+```bash
+python3 scripts/import_steam_games.py --dry-run --app-id 1086940
+```
+
+To import all listed games that are not already linked to a Steam App ID, start the PHP app and run:
+
+```bash
+export API_BASE_URL=http://127.0.0.1:8000
+export DEMO_USERNAME=your-admin-username
+python3 scripts/import_steam_games.py
+```
+
+The script prompts for the password when it needs to create or renew the saved Admin session. The account must have the Admin role. You can pass one or more `--app-id` values to import selected games. Steam metadata and prices are fetched for Vietnam, with English/US data as a fallback; header images are cached under `public/assets/images/products/`.
 
 The current news admin and community hub still contain front-end demo/sample data. The schema creates the persistent storage foundation, but PHP CRUD/API handlers and frontend wiring are a separate implementation step. Do not enable public writes until authentication, authorization, CSRF protection, validation, upload validation and output escaping are implemented.
 

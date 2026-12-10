@@ -1,18 +1,18 @@
 <?php
 if (PHP_SAPI === 'cli-server') {
     $requestPath = rawurldecode((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH));
-    $assetPrefix = '/public/assets/';
+    $publicPrefix = '/public/';
 
-    if (str_starts_with($requestPath, $assetPrefix)) {
-        $assetsRoot = realpath(__DIR__ . '/assets');
-        $assetPath = $assetsRoot === false
+    if (str_starts_with($requestPath, $publicPrefix)) {
+        $publicRoot = realpath(__DIR__);
+        $publicFile = $publicRoot === false
             ? false
-            : realpath($assetsRoot . DIRECTORY_SEPARATOR . substr($requestPath, strlen($assetPrefix)));
+            : realpath($publicRoot . DIRECTORY_SEPARATOR . substr($requestPath, strlen($publicPrefix)));
 
         if (
-            $assetPath !== false
-            && str_starts_with($assetPath, $assetsRoot . DIRECTORY_SEPARATOR)
-            && is_file($assetPath)
+            $publicFile !== false
+            && str_starts_with($publicFile, $publicRoot . DIRECTORY_SEPARATOR)
+            && is_file($publicFile)
         ) {
             return false;
         }

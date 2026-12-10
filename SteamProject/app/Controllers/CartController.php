@@ -38,13 +38,18 @@ class CartController
             return;
         }
 
-        if (currentAuthenticatedUser() === null) {
+        $user = currentAuthenticatedUser();
+        if ($user === null) {
             $this->respond(['ok' => false, 'message' => 'Vui lòng đăng nhập trước khi thanh toán.'], 401);
             return;
         }
 
         try {
-            $orderId = createStoreOrderFromCart(session_id(), $this->currentCustomerName());
+            $orderId = createStoreOrderFromCart(
+                session_id(),
+                $this->currentCustomerName(),
+                (int) $user['account_id']
+            );
             $this->respond(['ok' => true, 'order_id' => $orderId]);
         } catch (DomainException $error) {
             $this->respond(['ok' => false, 'message' => $error->getMessage()], 409);
