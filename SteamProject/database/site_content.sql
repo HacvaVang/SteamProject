@@ -1,5 +1,6 @@
 -- Import into the EXISTING game_store database used by SteamProject.
 -- MySQL 8 / MariaDB 10.4+, utf8mb4. Idempotent.
+USE game_store;
 CREATE TABLE IF NOT EXISTS site_content_settings (
     setting_key VARCHAR(64) NOT NULL PRIMARY KEY,
     setting_value TEXT NOT NULL,
