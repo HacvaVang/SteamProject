@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../Helpers/about_data.php';
 $title  = 'Steam - About';
 $styles  = ['/public/assets/css/nav.css', '/public/assets/css/about.css'];
 $scripts = [];
@@ -6,24 +7,10 @@ $scripts = [];
 if (!function_exists('e')) {
     function e($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 }
-$stats = [
-    ['value' => '1,000+', 'label' => 'Games'],
-    ['value' => '50,000+', 'label' => 'Players'],
-    ['value' => '24/7', 'label' => 'Community'],
-];
-
-$features = [
-    ['title' => 'Discover',  'text' => 'Browse a growing catalog of games with detailed pages, screenshots and system requirements.'],
-    ['title' => 'Play',      'text' => 'Buy a game, add it to your library and jump in with a few clicks.'],
-    ['title' => 'Connect',   'text' => 'Join community hubs to share guides, reviews, artwork and discussions with other players.'],
-];
-
-$team = [
-    ['name' => 'Member One',   'role' => 'Project Lead / Backend'],
-    ['name' => 'Member Two',   'role' => 'Frontend'],
-    ['name' => 'Member Three', 'role' => 'Database'],
-    ['name' => 'Member Four',  'role' => 'Community / News'],
-];
+$aboutContent = getAboutPageContent();
+$stats = $aboutContent['stats'];
+$features = $aboutContent['features'];
+$team = $aboutContent['team'];
 
 ob_start();
 require __DIR__ . '/../layouts/nav.html';
@@ -74,7 +61,12 @@ require __DIR__ . '/../layouts/nav.html';
         <div class="team-grid">
             <?php foreach ($team as $member): ?>
                 <div class="member">
-                    <div class="member-avatar"><?= e(strtoupper(substr($member['name'], 0, 1))) ?></div>
+                    <?php $avatarUrl = (string) ($member['avatar_url'] ?? ''); ?>
+                    <?php if ($avatarUrl !== '' && filter_var($avatarUrl, FILTER_VALIDATE_URL) && preg_match('#^https?://#i', $avatarUrl)): ?>
+                        <img class="member-avatar" src="<?= e($avatarUrl) ?>" alt="">
+                    <?php else: ?>
+                        <div class="member-avatar"><?= e(strtoupper(substr($member['name'], 0, 1))) ?></div>
+                    <?php endif; ?>
                     <div class="member-name"><?= e($member['name']) ?></div>
                     <div class="member-role"><?= e($member['role']) ?></div>
                 </div>

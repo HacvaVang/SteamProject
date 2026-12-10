@@ -6,7 +6,7 @@ This is a fresh MySQL 8 database foundation for the full game-store/community ap
 
 - `database/schema.sql` — creates the database and all tables, keys, relationships, checks and starter roles/news categories.
 - `database/db_connect.php` — PDO connection helper used by PHP (`getAppDatabaseConnection()`).
-- `database/migration_support_content.sql` — adds the FAQ and Q&A tables to an existing database.
+- `database/migration_support_content.sql` — adds the FAQ, Q&A and About tables to an existing database.
 - `database/.env.example` — environment-variable template. Copy values into your web server's environment; do not expose real credentials in source control.
 - `schema.sql` — creates the database and all tables, keys, relationships, checks and starter roles/news categories.
 - `db_connect.php` — PDO connection helper used by PHP (`getAppDatabaseConnection()`).
@@ -26,7 +26,7 @@ This is a fresh MySQL 8 database foundation for the full game-store/community ap
 4. Configure `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` in the PHP runtime environment.
 5. The catalog and commerce helpers load `database/db_connect.php` and call `getAppDatabaseConnection()`.
 
-For an existing `game_store` database, apply `database/migration_support_content.sql` once to add `faq_articles`, `qa_questions`, and `qa_answers` without recreating the database.
+For an existing `game_store` database, apply `database/migration_support_content.sql` once to add `faq_articles`, `qa_questions`, `qa_answers`, and `about_page_content` without recreating the database.
 For an existing `store_orders` table, apply `database/migration_store_orders_account.sql` once to associate new checkouts with accounts. The commerce helper also adds this column on first use when it is missing; older orders remain unassigned because they were stored only by session.
 
 ## Main relationships
@@ -37,6 +37,7 @@ For an existing `store_orders` table, apply `database/migration_store_orders_acc
 - `news` + `game_news` are product announcements/promotions, matching the existing hub helper's naming.
 - `product_news` is the editorial CMS: every article references exactly one `games.game_id`; `product_news_comments` references an article and optionally a signed-in member.
 - `community_posts` and `community_post_comments` store discussions, guides, screenshots, artwork and video posts.
+- `about_page_content` stores the About page stats, feature cards, team profiles and avatar URLs.
 - `faq_articles`, `qa_questions`, and `qa_answers` store support articles and moderated community questions and answers.
 - `carts`, `cart_items`, `orders`, `order_items`, and `payments` provide the account-based commerce foundation.
 - `store_carts`, `store_cart_items`, `store_orders`, and `store_order_items` support the current session-based cart and Admin order UI.

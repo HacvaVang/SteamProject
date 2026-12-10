@@ -9,6 +9,7 @@ require_once BASE_PATH . '/app/Controllers/ProductApiController.php';
 require_once BASE_PATH . '/app/Controllers/QaController.php';
 require_once BASE_PATH . '/app/Controllers/AdminFaqController.php';
 require_once BASE_PATH . '/app/Controllers/AdminQaController.php';
+require_once BASE_PATH . '/app/Controllers/AdminAboutController.php';
 
 $authController = new AuthController();
 $cartController = new CartController();
@@ -18,6 +19,7 @@ $productApiController = new ProductApiController();
 $qaController = new QaController();
 $adminFaqController = new AdminFaqController();
 $adminQaController = new AdminQaController();
+$adminAboutController = new AdminAboutController();
 
 $renderView = static function (string $view, string $title, string $layout = 'main.php'): void {
     $content = '';
@@ -177,6 +179,12 @@ $router->get('/admin', static function (): void {
 });
 $router->post('/admin/settings', static function () use ($renderAdminView): void {
     $renderAdminView('admin/settings/index.php', 'Thông tin trang');
+});
+$router->get('/admin/about', static function () use ($renderAdminView, $adminAboutController): void {
+    $renderAdminView('admin/about/index.php', 'Quản lý trang About', $adminAboutController->index());
+});
+$router->post('/admin/about', static function () use ($renderAdminView, $adminAboutController): void {
+    $renderAdminView('admin/about/index.php', 'Quản lý trang About', $adminAboutController->index());
 });
 
 $router->get('/admin/contacts', static function () use ($renderAdminView): void {
