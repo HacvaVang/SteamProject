@@ -3,7 +3,7 @@
  * Data for the per-product news / community hub (/news?game=<game_id>).
  *
  * Everything here is read from the MariaDB `game_store` database (XAMPP):
- *   - games, game_tags, reviews      -> product summary, rating, member reviews
+ *   - games, game_tags, reviews      -> the product's banner, rating, member reviews
  *   - news + game_news               -> store announcements / promotions
  *   - product_news                   -> editorial articles written in /admin/news
  *   - product_news_comments          -> approved reader comments on those articles
@@ -16,11 +16,11 @@
 require_once __DIR__ . '/imgrel.php';
 require_once __DIR__ . '/csrf.php';
 require_once __DIR__ . '/auth.php';
-require_once dirname(__DIR__, 2) . '/database/news_db_connect.php';
+require_once dirname(__DIR__, 2) . '/database/db_connect.php';
 
 function hubDb(): PDO
 {
-    return getNewsDatabaseConnection();
+    return getAppDatabaseConnection();
 }
 
 /** "2026-11-23 23:02:07" -> "2026-11-23"; anything else -> ''. */
@@ -49,9 +49,6 @@ function hubGameSummary(array $product): array
         'description' => trim((string) ($product['description'] ?? '')),
         'price'       => hubFormatPrice($finalPrice),
         'basePrice'   => $basePrice > $finalPrice ? hubFormatPrice($basePrice) : '',
-        'discount'    => $basePrice > 0 && $basePrice > $finalPrice
-            ? round((1 - $finalPrice / $basePrice) * 100, 1)
-            : 0.0,
         'tags'        => array_values($product['tags'] ?? []),
         'rating'      => $rating === null ? null : round((float) $rating, 1),
         'reviewCount' => (int) ($product['review_count'] ?? 0),
@@ -60,31 +57,28 @@ function hubGameSummary(array $product): array
     ];
 }
 
-/** Every active product with its tags and review summary. */
-function getHubProducts(): array
+/** One active product with its tags and review summary, or null if there is no such product. */
+function getHubGame(int $gameId): ?array
 {
     $db = hubDb();
-    $rows = $db->query(
+    $statement = $db->prepare(
         "SELECT g.game_id, g.name, g.description, g.image_url, g.base_price, g.final_price,
                 (SELECT AVG(r.rating_score) FROM reviews r
                   WHERE r.game_id = g.game_id AND r.status = 'published') AS avg_rating,
                 (SELECT COUNT(*) FROM reviews r
                   WHERE r.game_id = g.game_id AND r.status = 'published') AS review_count
          FROM games g
-         WHERE g.is_active = 1
-         ORDER BY g.name"
-    )->fetchAll();
-
-    $tags = [];
-    foreach ($db->query('SELECT game_id, tag FROM game_tags ORDER BY tag')->fetchAll() as $row) {
-        $tags[(int) $row['game_id']][] = (string) $row['tag'];
+         WHERE g.game_id = ? AND g.is_active = 1"
+    );
+    $statement->execute([$gameId]);
+    $row = $statement->fetch();
+    if (!$row) {
+        return null;
     }
-    foreach ($rows as &$row) {
-        $row['tags'] = $tags[(int) $row['game_id']] ?? [];
-    }
-    unset($row);
-
-    return $rows;
+    $tags = $db->prepare('SELECT tag FROM game_tags WHERE game_id = ? ORDER BY tag');
+    $tags->execute([$gameId]);
+    $row['tags'] = $tags->fetchAll(PDO::FETCH_COLUMN);
+    return $row;
 }
 
 /** Store announcements linked to one product through game_news, newest first. */
@@ -121,13 +115,11 @@ function getHubArticles(string $gameId): array
 {
     $db = hubDb();
     $statement = $db->prepare(
-        "SELECT a.article_id, a.title, a.slug, a.excerpt, a.content, a.thumbnail_url,
-                a.published_at, a.created_at, a.keywords,
-                COALESCE(NULLIF(u.display_name, ''), u.user_name) AS author_name,
-                c.name AS category_name
+        "SELECT a.article_id, a.title, a.excerpt, a.content,
+                a.published_at, a.created_at,
+                COALESCE(NULLIF(u.display_name, ''), u.user_name) AS author_name
          FROM product_news a
          JOIN users u ON u.account_id = a.author_id
-         JOIN news_categories c ON c.category_id = a.category_id
          WHERE a.game_id = :game_id
            AND a.status = 'published'
            AND (a.published_at IS NULL OR a.published_at <= NOW())
@@ -166,11 +158,8 @@ function getHubArticles(string $gameId): array
             'id'        => 'a' . $articleId,
             'articleId' => $articleId,
             'title'     => (string) $row['title'],
-            'slug'      => (string) $row['slug'],
             'excerpt'   => (string) $row['excerpt'],
             'html'      => (string) $row['content'],
-            'image'     => (string) ($row['thumbnail_url'] ?? ''),
-            'category'  => (string) $row['category_name'],
             'author'    => (string) $row['author_name'],
             'date'      => hubDateOnly($row['published_at']) ?: hubDateOnly($row['created_at']) ?: gmdate('Y-m-d'),
             'comments'  => $comments[$articleId] ?? [],
@@ -183,8 +172,7 @@ function getHubArticles(string $gameId): array
 function getHubReviews(string $gameId): array
 {
     $statement = hubDb()->prepare(
-        "SELECT r.review_id, r.comment, r.rating_score, r.is_recommended, r.hours_played,
-                r.helpful_count, r.date_posted, u.user_name
+        "SELECT r.review_id, r.comment, r.rating_score, r.is_recommended, r.date_posted, u.user_name
          FROM reviews r
          JOIN users u ON u.account_id = r.account_id
          WHERE r.game_id = :game_id AND r.status = 'published'
@@ -197,12 +185,9 @@ function getHubReviews(string $gameId): array
         $rows[] = [
             'id'     => 'r' . (int) $row['review_id'],
             'author' => (string) $row['user_name'],
-            'score'  => (int) $row['rating_score'],
             'text'   => trim((string) ($row['comment'] ?? '')),
             'date'   => hubDateOnly($row['date_posted']) ?: gmdate('Y-m-d'),
             'recommended' => $row['is_recommended'] === null ? ((int) $row['rating_score'] >= 3) : (bool) $row['is_recommended'],
-            'hours'  => $row['hours_played'] === null ? null : (float) $row['hours_played'],
-            'helpful' => (int) $row['helpful_count'],
         ];
     }
     return $rows;
@@ -220,9 +205,6 @@ function hubMapPost(array $row, array $comments = []): array
         'body'    => (string) $row['body'],
         'author'  => (string) $row['author_name'],
         'date'    => $created,
-        'image'   => (string) ($row['media_path'] ?? ''),
-        'video'   => (string) ($row['external_video_url'] ?? ''),
-        'lastBy'  => $last ? $last['user'] : (string) $row['author_name'],
         'lastDate' => $last ? $last['date'] : $created,
         'comments' => $comments,
     ];
@@ -236,13 +218,10 @@ function getHubPosts(string $gameId): array
 {
     $db = hubDb();
     $statement = $db->prepare(
-        "SELECT p.post_id, p.title, p.body,
-                p.external_video_url, p.created_at,
-                COALESCE(NULLIF(u.display_name, ''), u.user_name) AS author_name,
-                m.storage_path AS media_path
+        "SELECT p.post_id, p.title, p.body, p.created_at,
+                COALESCE(NULLIF(u.display_name, ''), u.user_name) AS author_name
          FROM community_posts p
          JOIN users u ON u.account_id = p.account_id
-         LEFT JOIN media m ON m.media_id = p.media_id
          WHERE p.game_id = :game_id AND p.status = 'published'
          ORDER BY p.created_at DESC, p.post_id DESC"
     );
@@ -315,22 +294,16 @@ function buildNewsHubPayload(): array
     ];
 
     try {
-        $products = getHubProducts();
-        $summaries = array_map('hubGameSummary', $products);
         $requested = trim((string) ($_GET['game'] ?? ''));
-
-        if ($requested !== '' && ctype_digit($requested) && strlen($requested) <= 9) {
-            $requestedId = (string) (int) $requested;
-            foreach ($summaries as $summary) {
-                if ($summary['id'] === $requestedId) {
-                    $payload['game'] = $summary;
-                    $payload['news'] = getHubNews($summary['id']);
-                    $payload['articles'] = getHubArticles($summary['id']);
-                    $payload['reviews'] = getHubReviews($summary['id']);
-                    $payload['posts'] = getHubPosts($summary['id']);
-                    break;
-                }
-            }
+        $game = $requested !== '' && ctype_digit($requested) && strlen($requested) <= 9
+            ? getHubGame((int) $requested) : null;
+        if ($game) {
+            $id = (string) $game['game_id'];
+            $payload['game'] = hubGameSummary($game);
+            $payload['news'] = getHubNews($id);
+            $payload['articles'] = getHubArticles($id);
+            $payload['reviews'] = getHubReviews($id);
+            $payload['posts'] = getHubPosts($id);
         }
     } catch (Throwable $error) {
         error_log('News hub could not load: ' . $error->getMessage());

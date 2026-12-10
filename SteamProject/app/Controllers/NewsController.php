@@ -1,9 +1,8 @@
 <?php
 declare(strict_types=1);
 
-require_once BASE_PATH . '/app/Helpers/product_data.php';
 require_once BASE_PATH . '/app/Helpers/csrf.php';
-require_once BASE_PATH . '/database/news_db_connect.php';
+require_once BASE_PATH . '/database/db_connect.php';
 require_once BASE_PATH . '/app/Helpers/news_hub.php';
 
 class NewsController
@@ -24,18 +23,6 @@ class NewsController
         }
     }
 
-    /** Remove an uploaded news thumbnail from disk (only files inside public/uploads/news). */
-    private function deleteThumbnailFile(?string $url): void
-    {
-        if (!$url || strpos($url, '/public/uploads/news/') !== 0) {
-            return;
-        }
-        $path = BASE_PATH . '/public/uploads/news/' . basename($url);
-        if (is_file($path)) {
-            @unlink($path);
-        }
-    }
-
     private function json(array $payload, int $status = 200): void
     {
         http_response_code($status);
@@ -47,54 +34,7 @@ class NewsController
 
     private function db(): PDO
     {
-        return getNewsDatabaseConnection();
-    }
-
-    private function cleanArticleHtml(string $html): string
-    {
-        $allowed = '<p><br><strong><b><em><i><u><h2><h3><ul><ol><li><blockquote><a><div>';
-        $html = strip_tags($html, $allowed);
-        // Remove dangerous attributes and unsafe links even if a client bypasses JS validation.
-        if (class_exists(DOMDocument::class)) {
-            $previous = libxml_use_internal_errors(true);
-            $dom = new DOMDocument('1.0', 'UTF-8');
-            $dom->loadHTML('<?xml encoding="UTF-8"><div id="news-root">' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
-            $root = $dom->getElementsByTagName('div')->item(0);
-            if ($root) {
-                $walk = function (DOMNode $node) use (&$walk, $dom): void {
-                    foreach (iterator_to_array($node->childNodes) as $child) {
-                        if ($child instanceof DOMElement) {
-                            if (!in_array(strtolower($child->tagName), ['p','br','strong','b','em','i','u','h2','h3','ul','ol','li','blockquote','a','div'], true)) {
-                                $child->parentNode?->replaceChild($dom->createTextNode($child->textContent), $child);
-                                continue;
-                            }
-                            $href = $child->tagName === 'a' ? trim($child->getAttribute('href')) : '';
-                            while ($child->attributes->length) {
-                                $child->removeAttributeNode($child->attributes->item(0));
-                            }
-                            if ($child->tagName === 'a' && preg_match('/^(https?:\/\/|mailto:)/i', $href)) {
-                                $child->setAttribute('href', $href);
-                                $child->setAttribute('rel', 'noopener noreferrer');
-                                $child->setAttribute('target', '_blank');
-                            } elseif ($child->tagName === 'a') {
-                                $child->parentNode?->replaceChild($dom->createTextNode($child->textContent), $child);
-                                continue;
-                            }
-                            $walk($child);
-                        }
-                    }
-                };
-                $walk($root);
-                $result = '';
-                foreach ($root->childNodes as $child) {
-                    $result .= $dom->saveHTML($child);
-                }
-                $html = $result;
-            }
-            libxml_clear_errors();
-            libxml_use_internal_errors($previous);
-        }
-        return trim($html);
+        return getAppDatabaseConnection();
     }
 
     private function authorId(): int
@@ -124,11 +64,6 @@ class NewsController
         $this->requireAdmin();
         try {
             $db = $this->db();
-            // Articles are only needed to label article comments and to pick one when adding a comment.
-            $articles = $db->query(
-                'SELECT article_id, game_id, title FROM product_news ORDER BY COALESCE(published_at, created_at) DESC, article_id DESC'
-            )->fetchAll();
-
             $comments = $db->query(
                 "SELECT cm.comment_id, cm.article_id, cm.content, cm.created_at,
                         COALESCE(u.user_name, cm.guest_name, 'Guest') AS display_user,
@@ -141,14 +76,11 @@ class NewsController
 
             $games = $db->query("SELECT game_id, name FROM games WHERE is_active = 1 ORDER BY name")->fetchAll();
 
-            $mappedArticles = array_map(static function (array $row): array {
-                return ['id' => (int) $row['article_id'], 'gameId' => (int) $row['game_id'], 'title' => $row['title']];
-            }, $articles);
-
             $mappedComments = array_map(static function (array $row): array {
                 return [
                     'id' => (int) $row['comment_id'],
                     'articleId' => (int) $row['article_id'],
+                    'articleTitle' => $row['article_title'],
                     'gameId' => (int) $row['game_id'],
                     'user' => $row['display_user'],
                     'text' => $row['content'],
@@ -158,7 +90,7 @@ class NewsController
 
             $posts = $db->query(
                 "SELECT p.post_id, p.game_id, g.name AS game_name, p.title, p.body,
-                        p.external_video_url, p.created_at,
+                        p.created_at,
                         COALESCE(NULLIF(u.display_name, ''), u.user_name) AS author_name,
                         (SELECT COUNT(*) FROM community_post_comments cc WHERE cc.post_id = p.post_id) AS comment_count
                  FROM community_posts p
@@ -184,7 +116,6 @@ class NewsController
                     'title' => $row['title'],
                     'excerpt' => mb_substr(trim(preg_replace('/\s+/', ' ', (string) $row['body']) ?? ''), 0, 160),
                     'body' => (string) $row['body'],
-                    'video' => (string) ($row['external_video_url'] ?? ''),
                     'author' => $row['author_name'],
                     'date' => substr((string) $row['created_at'], 0, 10),
                     'commentCount' => (int) $row['comment_count'],
@@ -204,7 +135,6 @@ class NewsController
 
             $this->json([
                 'ok' => true,
-                'articles' => $mappedArticles,
                 'comments' => $mappedComments,
                 'posts' => $mappedPosts,
                 'postComments' => $mappedPostComments,
@@ -218,127 +148,6 @@ class NewsController
                 'message' => 'Không thể tải dữ liệu tin tức từ MariaDB (' . mb_substr($reason, 0, 160) . ').',
             ], 500);
         }
-    }
-
-    public function save(): void
-    {
-        $this->requireAdmin();
-        try {
-            $db = $this->db();
-            $id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT) ?: 0;
-            $gameId = filter_var($_POST['game_id'] ?? '', FILTER_VALIDATE_INT);
-            $categoryName = trim((string) ($_POST['category'] ?? ''));
-            $title = trim((string) ($_POST['title'] ?? ''));
-            $slug = trim((string) ($_POST['slug'] ?? ''));
-            $excerpt = trim((string) ($_POST['excerpt'] ?? ''));
-            $content = $this->cleanArticleHtml((string) ($_POST['content'] ?? ''));
-            $plainContent = trim(preg_replace('/\s+/', ' ', strip_tags($content)) ?? '');
-            $status = (string) ($_POST['status'] ?? 'draft');
-            $date = trim((string) ($_POST['published_at'] ?? ''));
-            $metaTitle = trim((string) ($_POST['meta_title'] ?? ''));
-            $metaDescription = trim((string) ($_POST['meta_description'] ?? ''));
-            $keywords = trim((string) ($_POST['keywords'] ?? ''));
-
-            if (!$gameId || !$db->query("SELECT game_id FROM games WHERE game_id = " . (int) $gameId . " AND is_active = 1")->fetchColumn()) {
-                $this->json(['ok' => false, 'message' => 'Vui lòng chọn một game đang hoạt động.'], 422);
-            }
-            $category = $db->prepare('SELECT category_id FROM news_categories WHERE name = ? LIMIT 1');
-            $category->execute([$categoryName]);
-            $categoryId = $category->fetchColumn();
-            if (!$categoryId) $this->json(['ok' => false, 'message' => 'Danh mục không hợp lệ.'], 422);
-            if (mb_strlen($title) < 5 || mb_strlen($title) > 150) $this->json(['ok' => false, 'message' => 'Tiêu đề phải từ 5 đến 150 ký tự.'], 422);
-            if (!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug) || mb_strlen($slug) > 120) $this->json(['ok' => false, 'message' => 'Slug không hợp lệ.'], 422);
-            if (mb_strlen($excerpt) < 10 || mb_strlen($excerpt) > 300) $this->json(['ok' => false, 'message' => 'Tóm tắt phải từ 10 đến 300 ký tự.'], 422);
-            if (mb_strlen($plainContent) < 30) $this->json(['ok' => false, 'message' => 'Nội dung phải có ít nhất 30 ký tự.'], 422);
-            if (!in_array($status, ['draft', 'published', 'archived'], true)) $status = 'draft';
-            if ($date !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) $this->json(['ok' => false, 'message' => 'Ngày đăng không hợp lệ.'], 422);
-            if (mb_strlen($metaTitle) > 70 || mb_strlen($metaDescription) > 160 || mb_strlen($keywords) > 500) {
-                $this->json(['ok' => false, 'message' => 'Một trong các trường SEO vượt quá giới hạn cho phép.'], 422);
-            }
-
-            $thumbnailUrl = null;
-            if ($id > 0) {
-                $old = $db->prepare('SELECT thumbnail_url FROM product_news WHERE article_id = ?');
-                $old->execute([$id]);
-                $oldUrl = $old->fetchColumn();
-                if ($oldUrl === false) $this->json(['ok' => false, 'message' => 'Không tìm thấy bài viết cần sửa.'], 404);
-                $thumbnailUrl = $oldUrl ?: null;
-            }
-
-            if (!empty($_POST['remove_thumbnail'])) $thumbnailUrl = null;
-            if (isset($_FILES['thumbnail']) && $_FILES['thumbnail']['error'] !== UPLOAD_ERR_NO_FILE) {
-                $file = $_FILES['thumbnail'];
-                if ($file['error'] !== UPLOAD_ERR_OK || $file['size'] > 2 * 1024 * 1024) {
-                    $this->json(['ok' => false, 'message' => 'Ảnh tải lên không hợp lệ hoặc vượt quá 2 MB.'], 422);
-                }
-                $finfo = new finfo(FILEINFO_MIME_TYPE);
-                $mime = $finfo->file($file['tmp_name']);
-                $extensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
-                if (!isset($extensions[$mime])) $this->json(['ok' => false, 'message' => 'Chỉ chấp nhận ảnh JPG, PNG, WebP hoặc GIF.'], 422);
-                $uploadDir = BASE_PATH . '/public/uploads/news';
-                if (!is_dir($uploadDir) && !mkdir($uploadDir, 0775, true) && !is_dir($uploadDir)) {
-                    throw new RuntimeException('Cannot create news upload directory.');
-                }
-                $filename = 'news_' . bin2hex(random_bytes(12)) . '.' . $extensions[$mime];
-                if (!move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $filename)) {
-                    throw new RuntimeException('Cannot save uploaded thumbnail.');
-                }
-                $thumbnailUrl = '/public/uploads/news/' . $filename;
-            }
-
-            $publishedAt = $date !== '' ? $date . ' 12:00:00' : null;
-            $authorId = $this->authorId();
-            $previousThumbnail = isset($oldUrl) && $oldUrl ? (string) $oldUrl : null;
-            if ($id > 0) {
-                $statement = $db->prepare(
-                    'UPDATE product_news SET game_id=?, category_id=?, title=?, slug=?, excerpt=?, content=?,
-                     status=?, thumbnail_url=?, published_at=?, meta_title=?, meta_description=?, keywords=?
-                     WHERE article_id=?'
-                );
-                $statement->execute([$gameId, $categoryId, $title, $slug, $excerpt, $content, $status,
-                    $thumbnailUrl, $publishedAt, $metaTitle ?: null, $metaDescription ?: null, $keywords ?: null, $id]);
-                if ($previousThumbnail !== null && $previousThumbnail !== $thumbnailUrl) {
-                    $this->deleteThumbnailFile($previousThumbnail);
-                }
-            } else {
-                $statement = $db->prepare(
-                    'INSERT INTO product_news
-                     (game_id, category_id, author_id, title, slug, excerpt, content, status, thumbnail_url,
-                      published_at, meta_title, meta_description, keywords)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-                );
-                $statement->execute([$gameId, $categoryId, $authorId, $title, $slug, $excerpt, $content, $status,
-                    $thumbnailUrl, $publishedAt, $metaTitle ?: null, $metaDescription ?: null, $keywords ?: null]);
-                $id = (int) $db->lastInsertId();
-            }
-            $this->json(['ok' => true, 'message' => 'Đã lưu bài viết.', 'id' => $id]);
-        } catch (PDOException $error) {
-            error_log('News article save error: ' . $error->getMessage());
-            $message = $error->getCode() === '23000'
-                ? 'Slug đã được sử dụng hoặc dữ liệu liên kết không hợp lệ.'
-                : 'Không thể lưu bài viết vào database.';
-            $this->json(['ok' => false, 'message' => $message], 422);
-        } catch (Throwable $error) {
-            error_log('News article save error: ' . $error->getMessage());
-            $this->json(['ok' => false, 'message' => 'Có lỗi khi lưu bài viết. Kiểm tra PHP error log để biết thêm chi tiết.'], 500);
-        }
-    }
-
-    public function delete(): void
-    {
-        $this->requireAdmin();
-        $id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT);
-        if (!$id || $id < 1) $this->json(['ok' => false, 'message' => 'ID bài viết không hợp lệ.'], 422);
-        $db = $this->db();
-        $find = $db->prepare('SELECT thumbnail_url FROM product_news WHERE article_id = ?');
-        $find->execute([$id]);
-        $thumbnail = $find->fetchColumn();
-        $statement = $db->prepare('DELETE FROM product_news WHERE article_id = ?');
-        $statement->execute([$id]);
-        if ($thumbnail) {
-            $this->deleteThumbnailFile((string) $thumbnail);
-        }
-        $this->json(['ok' => true, 'message' => 'Đã xóa bài viết và các bình luận liên quan.']);
     }
 
     /** Admin: delete a comment on a news article. */
@@ -359,32 +168,16 @@ class NewsController
      */
     public function comment(): void
     {
-        if (!csrf_check()) {
-            $this->json(['ok' => false, 'message' => 'Phiên làm việc đã hết hạn, hãy tải lại trang.'], 419);
-        }
-
-        $sessionUser = currentAuthenticatedUser();
-        $username = trim((string) ($sessionUser['username'] ?? ''));
-        $accountId = (int) ($sessionUser['account_id'] ?? 0);
-        if ($username === '' || $accountId < 1) {
-            $this->json(['ok' => false, 'message' => 'Chỉ thành viên đã đăng nhập mới có thể bình luận.'], 401);
-        }
-
+        $accountId = $this->requireMember('news_last_comment', 10);
         $articleId = filter_var($_POST['article_id'] ?? '', FILTER_VALIDATE_INT);
         $content = trim((string) ($_POST['content'] ?? ''));
         $length = mb_strlen($content);
         if (!$articleId || $articleId < 1) {
-            $this->json(['ok' => false, 'message' => 'Bài viết không hợp lệ.'], 422);
+            $this->json(['ok' => false, 'message' => 'Article not found.'], 422);
         }
         if ($length < 3 || $length > 500) {
-            $this->json(['ok' => false, 'message' => 'Bình luận phải từ 3 đến 500 ký tự.'], 422);
+            $this->json(['ok' => false, 'message' => 'Comment must be 3-500 characters.'], 422);
         }
-
-        $now = time();
-        if ($now - (int) ($_SESSION['news_last_comment'] ?? 0) < 10) {
-            $this->json(['ok' => false, 'message' => 'Bạn bình luận quá nhanh, vui lòng đợi vài giây.'], 429);
-        }
-
         try {
             $db = $this->db();
             $check = $db->prepare(
@@ -394,29 +187,22 @@ class NewsController
             );
             $check->execute([$articleId]);
             if (!$check->fetchColumn()) {
-                $this->json(['ok' => false, 'message' => 'Không tìm thấy bài viết.'], 404);
+                $this->json(['ok' => false, 'message' => 'Article not found.'], 404);
             }
-
-            $find = $db->prepare("SELECT account_id FROM users WHERE account_id = ? AND status = 'active' LIMIT 1");
-            $find->execute([$accountId]);
-            if (!$find->fetchColumn()) {
-                $this->json(['ok' => false, 'message' => 'Tài khoản không còn hoạt động.'], 401);
-            }
-
             $insert = $db->prepare(
                 "INSERT INTO product_news_comments (article_id, account_id, content, status) VALUES (?, ?, ?, 'approved')"
             );
             $insert->execute([$articleId, $accountId, $content]);
-            $_SESSION['news_last_comment'] = $now;
+            $_SESSION['news_last_comment'] = time();
             $this->json(['ok' => true, 'message' => 'Comment posted.', 'comment' => [
                 'id' => (int) $db->lastInsertId(),
                 'user' => hubSessionUserName(),
                 'date' => gmdate('Y-m-d'),
                 'text' => $content,
             ]]);
-        } catch (PDOException $error) {
+        } catch (Throwable $error) {
             error_log('News comment error: ' . $error->getMessage());
-            $this->json(['ok' => false, 'message' => 'Không thể lưu bình luận vào database.'], 500);
+            $this->json(['ok' => false, 'message' => 'Could not save your comment to the database.'], 500);
         }
     }
 
@@ -520,7 +306,7 @@ class NewsController
     }
 
     /**
-     * Admin: create or edit a community post (title, body, optional video link).
+     * Admin: create or edit a community post (game, title, body).
      * New posts are written under the admin's own account; edits keep the original author.
      */
     public function savePost(): void
@@ -545,13 +331,6 @@ class NewsController
                 $this->json(['ok' => false, 'message' => 'Nội dung phải từ 10 đến 10.000 ký tự.'], 422);
             }
 
-            // Optional video link, allowed on any community post.
-            $video = trim((string) ($_POST['video'] ?? ''));
-            if ($video !== '' && (mb_strlen($video) > 500 || !preg_match('#^https?://#i', $video) || !filter_var($video, FILTER_VALIDATE_URL))) {
-                $this->json(['ok' => false, 'message' => 'Liên kết video phải là URL http(s) hợp lệ.'], 422);
-            }
-            $video = $video === '' ? null : $video;
-
             if ($id > 0) {
                 $exists = $db->prepare('SELECT post_id FROM community_posts WHERE post_id = ?');
                 $exists->execute([$id]);
@@ -559,15 +338,14 @@ class NewsController
                     $this->json(['ok' => false, 'message' => 'Không tìm thấy bài đăng cần sửa.'], 404);
                 }
                 $db->prepare(
-                    'UPDATE community_posts SET game_id=?, title=?, body=?,
-                     external_video_url=? WHERE post_id=?'
-                )->execute([(int) $gameId, $title, $body, $video, $id]);
+                    'UPDATE community_posts SET game_id=?, title=?, body=? WHERE post_id=?'
+                )->execute([(int) $gameId, $title, $body, $id]);
             } else {
                 $db->prepare(
                     'INSERT INTO community_posts
-                     (game_id, account_id, post_type, title, body, external_video_url, status)
-                     VALUES (?, ?, ?, ?, ?, ?, ?)'
-                )->execute([(int) $gameId, $this->authorId(), self::COMMUNITY_POST_TYPE, $title, $body, $video, 'published']);
+                     (game_id, account_id, post_type, title, body, status)
+                     VALUES (?, ?, ?, ?, ?, ?)'
+                )->execute([(int) $gameId, $this->authorId(), self::COMMUNITY_POST_TYPE, $title, $body, 'published']);
                 $id = (int) $db->lastInsertId();
             }
             $this->json(['ok' => true, 'message' => 'Đã lưu bài đăng.', 'id' => $id]);

@@ -120,12 +120,7 @@ $router->post('/admin/orders', static function () use ($renderAdminView): void {
 $router->get('/admin/news', static function () use ($renderAdminView): void {
     $renderAdminView('admin/news/index.php', 'SteamProject - Quản lý tin tức');
 });
-$router->post('/admin/news', static function () use ($renderAdminView): void {
-    $renderAdminView('admin/news/index.php', 'SteamProject - Quản lý tin tức');
-});
 $router->get('/admin/news/data', [$newsController, 'data']);
-$router->post('/admin/news/save', [$newsController, 'save']);
-$router->post('/admin/news/delete', [$newsController, 'delete']);
 $router->post('/admin/news/comment', [$newsController, 'moderateComment']);
 $router->post('/news/comment', [$newsController, 'comment']);
 $router->post('/news/post-comment', [$newsController, 'createPostComment']);

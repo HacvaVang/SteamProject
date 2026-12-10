@@ -207,18 +207,8 @@ def product_list(client: ApiClient, search: str) -> list[dict[str, Any]]:
 
 def run_product(client: ApiClient, args: argparse.Namespace) -> None:
     user = client.ensure_authenticated()
-    queries = args.search or [""]
-    search_results = []
-    for query in queries:
-        products = product_list(client, query)
-        search_results.append({"query": query, "count": len(products), "products": products})
-
-    if len(search_results) == 1:
-        result = search_results[0]
-        output = {"user": user, "count": result["count"], "products": result["products"]}
-    else:
-        output = {"user": user, "searches": search_results}
-    print(json.dumps(output, ensure_ascii=False, indent=2))
+    products = product_list(client, args.search)
+    print(json.dumps({"user": user, "count": len(products), "products": products}, ensure_ascii=False, indent=2))
 
 
 def get_game_id(client: ApiClient, requested_id: int | None) -> int:
@@ -233,54 +223,24 @@ def get_game_id(client: ApiClient, requested_id: int | None) -> int:
         raise ApiError("The first product does not have a valid game_id.") from error
 
 
-def resolve_cart_items(client: ApiClient, args: argparse.Namespace) -> list[dict[str, int]]:
-    requested_items = args.item or []
-    if requested_items:
-        if args.game_id is not None or args.quantity is not None:
-            raise ApiError("Use repeated --item values or --game-id/--quantity, not both.")
-
-        quantities: dict[int, int] = {}
-        for game_id, quantity in requested_items:
-            quantities[game_id] = quantities.get(game_id, 0) + quantity
-            if quantities[game_id] > 99:
-                raise ApiError(f"Combined quantity for game {game_id} cannot exceed 99.")
-        return [{"id": game_id, "qty": quantity} for game_id, quantity in quantities.items()]
-
-    game_id = get_game_id(client, args.game_id)
-    return [{"id": game_id, "qty": args.quantity or 1}]
-
-
-def parse_cart_item(value: str) -> tuple[int, int]:
-    parts = value.split(":")
-    if len(parts) != 2:
-        raise argparse.ArgumentTypeError("Use GAME_ID:QUANTITY, for example 10:2.")
-    try:
-        game_id, quantity = (int(part) for part in parts)
-    except ValueError as error:
-        raise argparse.ArgumentTypeError("Game ID and quantity must be integers.") from error
-    if game_id < 1:
-        raise argparse.ArgumentTypeError("Game ID must be a positive integer.")
-    if not 1 <= quantity <= 99:
-        raise argparse.ArgumentTypeError("Quantity must be between 1 and 99.")
-    return game_id, quantity
-
-
 def run_cart(client: ApiClient, args: argparse.Namespace) -> None:
     user = client.ensure_authenticated()
+    game_id = get_game_id(client, args.game_id)
     result = client.json_request(
         "/cart/sync",
         method="POST",
-        payload={"items": resolve_cart_items(client, args)},
+        payload={"items": [{"id": game_id, "qty": args.quantity}]},
     )
     print(json.dumps({"user": user, "cart": result.get("cart")}, ensure_ascii=False, indent=2))
 
 
 def run_order(client: ApiClient, args: argparse.Namespace) -> None:
     user = client.ensure_authenticated()
+    game_id = get_game_id(client, args.game_id)
     cart = client.json_request(
         "/cart/sync",
         method="POST",
-        payload={"items": resolve_cart_items(client, args)},
+        payload={"items": [{"id": game_id, "qty": args.quantity}]},
     )
     order = client.json_request("/cart/checkout", method="POST", payload={})
     print(
@@ -393,12 +353,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     product = subparsers.add_parser("product", help="List/search products through GET /api/products.")
-    product.add_argument(
-        "--search",
-        action="append",
-        default=[],
-        help="Optional product search query; repeat the flag to test multiple queries.",
-    )
+    product.add_argument("--search", default="", help="Optional product search query.")
 
     for command, help_text in [
         ("cart", "Sync an authenticated user's cart to MySQL."),
@@ -406,14 +361,7 @@ def build_parser() -> argparse.ArgumentParser:
     ]:
         subparser = subparsers.add_parser(command, help=help_text)
         subparser.add_argument("--game-id", type=int, help="Product ID; defaults to the first catalog item.")
-        subparser.add_argument("--quantity", type=int, choices=range(1, 100))
-        subparser.add_argument(
-            "--item",
-            action="append",
-            type=parse_cart_item,
-            metavar="GAME_ID:QUANTITY",
-            help="Add an item to the cart; repeat for multiple products (example: --item 10:2).",
-        )
+        subparser.add_argument("--quantity", type=int, default=1, choices=range(1, 100))
 
     admin_product = subparsers.add_parser("admin-product", help="Create/update a product through the Admin API.")
     admin_product.add_argument("--name", default="API Demo Product")

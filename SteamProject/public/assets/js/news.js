@@ -1,7 +1,7 @@
 "use strict";
 
 /* Per-product community hub.
-   PHP (app/Helpers/news_hub.php) injects window.HUB = { game, games, news, articles, reviews, posts, ... }.
+   PHP (app/Helpers/news_hub.php) injects window.HUB = { game, news, articles, reviews, posts, ... }.
    Everything shown on this page is read from the MariaDB game_store database:
      - game      the product being viewed (from ?game=<id>); null only if the database could not be read
      - news      store announcements for this product (news + game_news tables)
@@ -15,12 +15,10 @@ var HUB = window.HUB || {};
 var GAME = HUB.game || null;
 var TODAY = HUB.today || new Date().toISOString().slice(0, 10);
 var ITEMS = [];
-/* One tab only: every post (news, reviews, community posts) is shown in the same "Community" feed. */
-var TABS = [{ k: "All", l: "Community" }];
-
-function item(id, kind, title, date, author, replies, lastBy, lastDate, hue, body, extra) {
+/* Every post (news, review or community post) becomes one item with the same fields. */
+function item(id, kind, title, date, author, replies, lastDate, body, extra) {
   var o = { id: id, kind: kind, title: title, date: date, author: author, replies: replies,
-            lastBy: lastBy, lastDate: lastDate, hue: hue, body: body, excerpt: body[0] };
+            lastDate: lastDate, hue: hueOf(title), body: body };
   return Object.assign(o, extra || {});
 }
 
@@ -38,7 +36,6 @@ function daysSince(dateStr) {
   return isNaN(t) || isNaN(n) ? 0 : Math.round((n - t) / 86400000);
 }
 
-function reviewScoreText(score) { return "Rated " + score + " / 5"; }
 
 /* Post text is plain text: blank lines separate paragraphs, a line starting with "## " starts a
    section, and lines starting with "- " are bullet points. */
@@ -66,17 +63,14 @@ function parseBody(text) {
   };
 }
 
-function safeCommunityImage(src) { return typeof src === "string" && /^\/public\/uploads\/community\/[A-Za-z0-9._-]+$/.test(src) ? src : ""; }
-function safeLink(url) { return typeof url === "string" && /^https?:\/\//i.test(url) ? url : ""; }
 
 /* One community_posts row (from HUB.posts) -> hub item. Every community post has kind "Community". */
 function postToItem(r) {
   var parsed = parseBody(r.body);
-  var extra = { postId: r.postId, comments: r.comments || [],
-                image: safeCommunityImage(r.image), video: safeLink(r.video) };
+  var extra = { postId: r.postId, comments: r.comments || [] };
   if (parsed.sections) { extra.sections = parsed.sections; }
-  var o = item(r.id, "Community", r.title, r.date, r.author, extra.comments.length, r.lastBy || r.author,
-    r.lastDate || r.date, hueOf(r.title), parsed.body, extra);
+  var o = item(r.id, "Community", r.title, r.date, r.author, extra.comments.length,
+    r.lastDate || r.date, parsed.body, extra);
   o.ago = agoText(daysSince(r.date));
   return o;
 }
@@ -88,8 +82,8 @@ function buildItems() {
 
   /* Editorial articles written in /admin/news (published only) */
   (HUB.articles || []).forEach(function (r) {
-    out.push(item(r.id, "News", r.title, r.date, r.author, (r.comments || []).length, r.author, r.date,
-      hueOf(r.title), [r.excerpt], { articleId: r.articleId, html: r.html, image: r.image, category: r.category, comments: r.comments || [] }));
+    out.push(item(r.id, "News", r.title, r.date, r.author, (r.comments || []).length, r.date,
+      [r.excerpt], { articleId: r.articleId, html: r.html, comments: r.comments || [] }));
   });
 
   /* Store announcements and promotions for this product */
@@ -106,15 +100,14 @@ function buildItems() {
       body.push("Official announcement for " + N + ".");
     }
     if (GAME.description) { body.push(clip(GAME.description, 220)); }
-    out.push(item(r.id, "News", r.title, r.date, N + " Team", 0, N + " Team", r.date, hueOf(r.title), body, { sale: r.discount }));
+    out.push(item(r.id, "News", r.title, r.date, N + " Team", 0, r.date, body, { sale: r.discount }));
   });
 
   /* Member reviews for this product */
   (HUB.reviews || []).forEach(function (r) {
     var paras = (r.text || "No written comment.").split(/\n{2,}/);
-    out.push(item(r.id, "Review", r.author + "'s review", r.date, r.author, 0, r.author, r.date, hueOf(r.author),
-      paras, { recommended: !!r.recommended, hours: typeof r.hours === "number" ? r.hours : null, score: r.score,
-               helpful: r.helpful || 0 }));
+    out.push(item(r.id, "Review", r.author + "'s review", r.date, r.author, 0, r.date,
+      paras, { recommended: !!r.recommended }));
   });
 
   /* Community posts with their comments */
@@ -124,7 +117,6 @@ function buildItems() {
 
 /* ---------- Product helpers ---------- */
 function safeImg(src) { return typeof src === "string" && src.indexOf("/public/assets/") === 0 ? src : ""; }
-function safeUpload(src) { return typeof src === "string" && /^\/public\/uploads\/news\/[A-Za-z0-9._-]+$/.test(src) ? src : ""; }
 
 /* Editorial article bodies are HTML written by admins. The server already strips unsafe markup;
    this allow-list pass runs again before anything reaches the DOM. */
@@ -159,10 +151,6 @@ function ratingText() {
   return GAME.rating === null || GAME.rating === undefined ? "No ratings yet"
     : Number(GAME.rating).toFixed(1) + " / 5 (" + GAME.reviewCount + (GAME.reviewCount === 1 ? " review)" : " reviews)");
 }
-function reviewMeta(a) {
-  if (typeof a.hours === "number") { return a.hours.toFixed(1) + " hrs on record"; }
-  return a.score ? reviewScoreText(a.score) : "";
-}
 
 /* Safe DOM helper: always uses textContent, so user input can never inject HTML. */
 function el(tag, className, text) {
@@ -181,13 +169,7 @@ function hueOf(name) {
 }
 function byDate(a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); }
 function ofKind(k) { return ITEMS.filter(function (i) { return i.kind === k; }).sort(byDate); }
-function hubQuery(params) {
-  var sp = new URLSearchParams();
-  if (GAME) { sp.set("game", GAME.id); }
-  Object.keys(params).forEach(function (k) { if (params[k] !== "" && params[k] !== null && params[k] !== undefined) { sp.set(k, params[k]); } });
-  return sp.toString();
-}
-function detailUrl(i) { return "/news/detail?" + hubQuery({ id: i.id }); }
+function detailUrl(i) { return "/news/detail?" + new URLSearchParams({ game: GAME.id, id: i.id }).toString(); }
 
 /* ---------- Hub page (modeled on a Steam community hub) ---------- */
 var state = { q: "" };
@@ -202,7 +184,15 @@ function link(over) {
   var qs = sp.toString();
   return "/news" + (qs ? "?" + qs : "");
 }
-function tabUrl() { return "/news" + (GAME ? "?" + hubQuery({}) : ""); }
+function tabUrl() { return link({ q: "" }); }
+/* The single "Community" tab at the top of the hub and the detail page. */
+function addTab(tabs) {
+  var li = el("li", "active");
+  var a = el("a", "", "Community");
+  a.href = tabUrl();
+  li.appendChild(a);
+  tabs.appendChild(li);
+}
 function go(over) { window.location.href = link(over); }
 
 function icon(svg, cls) {
@@ -244,25 +234,13 @@ function section(title, node) {
   return box;
 }
 
-/* --- cards --- */
-function thumbBg(a) {
-  return a.image ? "url('" + a.image + "') center / cover no-repeat" : gradient(a.hue);
-}
 /* --- tab views --- */
 function clip(t, n) { return t.length > n ? t.slice(0, n - 1).trim() + "\u2026" : t; }
 
 /* The one standard box used for every post in the feed (news, review or community post):
-   optional image, title, text preview, author + date, comment count. */
+   title, text preview, author + date, comment count. */
 function postCard(a) {
   var c = el("div", "fCard");
-  var image = a.kind === "News" ? safeUpload(a.image) : a.image; /* news images live in uploads/news */
-  if (image) {
-    var img = el("a", "fThumb");
-    img.href = detailUrl(a);
-    img.style.background = "url('" + image + "') center / cover no-repeat";
-    img.setAttribute("aria-label", a.title);
-    c.appendChild(img);
-  }
   var h = el("h3", "fTitle");
   var l = el("a", "", a.title);
   l.href = detailUrl(a);
@@ -407,13 +385,7 @@ function initList() {
   ITEMS = buildItems();
   title.textContent = GAME.name;
   document.title = "Steam Community :: " + GAME.name;
-  TABS.forEach(function (x) {
-    var li = el("li", "active");
-    var a = el("a", "", x.l);
-    a.href = tabUrl();
-    li.appendChild(a);
-    tabs.appendChild(li);
-  });
+  addTab(tabs);
   render();
 
   var top = el("button", "backTop", "Back to top");
@@ -423,53 +395,7 @@ function initList() {
   window.addEventListener("scroll", function () { top.classList.toggle("show", window.scrollY > 600); });
 }
 
-/* ---------- Review layout (modeled on a Steam review page) ---------- */
-var THUMB = '<svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>';
-
-function renderReview(it, box) {
-  var layout = el("div", "reviewLayout");
-  var card = el("div", "reviewCard");
-
-  var top = el("div", "reviewTop");
-  var capsule = el("div", "capsule");
-  capsule.style.background = gameBg(it.hue);
-  capsule.appendChild(el("span", "", GAME.name));
-  var info = el("div");
-  var verdict = el("div", "verdict");
-  var thumb = el("span", "thumb " + (it.recommended ? "up" : "down"));
-  thumb.innerHTML = THUMB; /* static trusted markup, no user input */
-  verdict.appendChild(thumb);
-  var vt = el("div");
-  vt.appendChild(el("div", "verdictText " + (it.recommended ? "up" : "down"), it.recommended ? "Recommended" : "Not Recommended"));
-  vt.appendChild(el("div", "mutedText", reviewMeta(it)));
-  verdict.appendChild(vt);
-  info.appendChild(verdict);
-  top.appendChild(capsule);
-  top.appendChild(info);
-  card.appendChild(top);
-
-  var body = el("div", "reviewBody");
-  body.appendChild(el("div", "postDate", "POSTED: " + it.date));
-  it.body.forEach(function (t) { body.appendChild(el("p", "", t)); });
-  card.appendChild(body);
-
-  card.appendChild(el("p", "mutedText reviewHelp", it.helpful + " people found this review helpful"));
-
-  var side = el("aside", "reviewSide");
-  var av = el("div", "avatar", it.author.charAt(0).toUpperCase());
-  av.style.background = gradient(hueOf(it.author));
-  side.appendChild(av);
-  side.appendChild(el("span", "name", it.author));
-  var all = el("a", "", "Back to Community");
-  all.href = tabUrl();
-  side.appendChild(all);
-
-  layout.appendChild(card);
-  layout.appendChild(side);
-  box.appendChild(layout);
-}
-
-/* ---------- Detail page (modeled on a Steam guide page) ---------- */
+/* ---------- Detail page: one layout for articles, announcements, reviews and community posts ---------- */
 var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 var comments = [], cmtPage = 1, CMT_SIZE = 5, postAuthor = "";
 
@@ -481,13 +407,7 @@ function fmtDate(d) {
 function initHead(it) {
   document.getElementById("gameTitle").textContent = GAME.name;
   var tabs = document.getElementById("detailTabs");
-  TABS.forEach(function (x) {
-    var li = el("li", "active");
-    var a = el("a", "", x.l);
-    a.href = tabUrl();
-    li.appendChild(a);
-    tabs.appendChild(li);
-  });
+  addTab(tabs);
   var c = document.getElementById("crumbs");
   c.textContent = "";
   var g = el("a", "", GAME.name); g.href = tabUrl();
@@ -515,7 +435,6 @@ function kv(k, v, id) {
 function renderPost(it, box) {
 
   var head = el("div", "postHead");
-  head.id = "overview";
   var top = el("div", "postHeadTop");
   var thumb = el("div", "postThumb");
   thumb.style.background = gradient(it.hue);
@@ -524,13 +443,6 @@ function renderPost(it, box) {
   info.appendChild(el("div", "byline", "By " + it.author));
   top.appendChild(thumb);
   top.appendChild(info);
-  if (it.rating) {
-    var rate = el("div", "rateBox");
-    var stars = el("div", "stars");
-    for (var i = 0; i < 5; i++) { stars.appendChild(el("span", i < Math.round(it.rating) ? "star on" : "star", "\u2605")); }
-    rate.appendChild(stars);
-    top.appendChild(rate);
-  }
   head.appendChild(top);
   box.appendChild(head);
 
@@ -538,37 +450,13 @@ function renderPost(it, box) {
   var main = el("div", "postMain");
   var side = el("aside", "postSide");
 
-  /* Community post: optional image and optional video link above the text. */
-  if (it.kind === "Community" && it.image) {
-    var hero = el("div", "hero");
-    hero.style.background = thumbBg(it);
-    hero.style.height = "320px";
-    main.appendChild(hero);
-  }
-  if (it.kind === "Community" && it.video) {
-    var vl = el("a", "", "Watch the video");
-    vl.href = it.video;
-    vl.target = "_blank";
-    vl.rel = "noopener noreferrer";
-    var vp = el("p", "mutedText");
-    vp.appendChild(vl);
-    main.appendChild(vp);
-  }
-  if (it.html && safeUpload(it.image)) {
-    var cover = el("img", "articleCover");
-    cover.src = safeUpload(it.image);
-    cover.alt = it.title;
-    cover.style.cssText = "width:100%;max-height:360px;object-fit:cover;border-radius:3px;margin-bottom:12px";
-    main.appendChild(cover);
-  }
   if (it.html) {
     var artWrap = el("section", "sec");
     artWrap.appendChild(articleNode(it.html));
     main.appendChild(artWrap);
   } else if (it.sections) {
-    it.sections.forEach(function (sc, n) {
+    it.sections.forEach(function (sc) {
       var wrap = el("section", "sec");
-      wrap.id = "sec-" + n;
       wrap.appendChild(el("h2", "", sc.h));
       sc.p.forEach(function (t) { wrap.appendChild(el("p", "", t)); });
       if (sc.ul.length) {
@@ -596,14 +484,18 @@ function renderPost(it, box) {
   side.appendChild(by);
 
   var det = sideBox("");
-  det.appendChild(kv("Category:", it.kind === "News" ? (it.sale > 0 ? "Sale announcement" : "Announcement") : "Community"));
+  var category = it.kind === "News" ? (it.sale > 0 ? "Sale announcement" : "Announcement") : it.kind; /* "Community" or "Review" */
+  det.appendChild(kv("Category:", category));
+  if (it.kind === "Review") { det.appendChild(kv("Verdict:", it.recommended ? "Recommended" : "Not Recommended")); }
   det.appendChild(kv("Posted", fmtDate(it.date)));
   det.appendChild(kv("Updated", fmtDate(it.lastDate)));
   side.appendChild(det);
 
-  var stats = sideBox("");
-  stats.appendChild(kv("Comments", String(it.comments ? it.comments.length : 0), "sideCommentCount"));
-  side.appendChild(stats);
+  if (it.articleId || it.postId) { /* only articles and community posts have comments */
+    var stats = sideBox("");
+    stats.appendChild(kv("Comments", String(it.comments.length), "sideCommentCount"));
+    side.appendChild(stats);
+  }
 
   grid.appendChild(main);
   grid.appendChild(side);
@@ -720,7 +612,7 @@ function initArticle() {
 
   document.title = "Steam Community :: " + it.title;
   initHead(it);
-  if (it.kind === "Review") { renderReview(it, box); } else { renderPost(it, box); }
+  renderPost(it, box); /* one layout for every kind of post */
   initComments(it);
 }
 
