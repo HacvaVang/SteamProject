@@ -210,3 +210,41 @@ WHERE a.slug = 'counter-strike-2-can-bang-ban-do'
   )
 ORDER BY u.account_id
 LIMIT 1;
+
+-- Sample product reviews use the first active account, when one exists.
+-- INSERT IGNORE preserves any review that account has already written.
+INSERT IGNORE INTO reviews
+  (account_id, game_id, rating_score, comment, is_recommended, hours_played, status, date_posted)
+SELECT u.account_id, sample.game_id, sample.rating_score, sample.comment,
+       sample.is_recommended, sample.hours_played, 'published', sample.date_posted
+FROM (
+  SELECT 1 AS game_id, 5 AS rating_score,
+         'Fast rounds, great gunplay, and a high skill ceiling. Easy to keep coming back for one more match.' AS comment,
+         1 AS is_recommended, 126.5 AS hours_played, '2026-11-18 14:20:00' AS date_posted
+  UNION ALL SELECT 2, 4,
+         'A huge amount to learn, with satisfying team fights once everyone gets into the match.',
+         1, 84.0, '2026-11-19 09:15:00'
+  UNION ALL SELECT 3, 5,
+         'A memorable world to explore and challenging fights that feel rewarding when they finally click.',
+         1, 92.3, '2026-11-20 21:05:00'
+  UNION ALL SELECT 4, 5,
+         'A cozy game with surprising depth. There is always another farm project or villager story to enjoy.',
+         1, 57.8, '2026-11-21 17:40:00'
+  UNION ALL SELECT 5, 4,
+         'Night City is dense and full of memorable characters. The story and side quests are the highlights.',
+         1, 63.2, '2026-11-22 11:30:00'
+  UNION ALL SELECT 6, 4,
+         'Great deck-building runs and plenty of decisions to make. Early access still has rough edges.',
+         1, 18.6, '2026-11-23 16:10:00'
+  UNION ALL SELECT 7, 4,
+         'A strange and demanding survival adventure. It takes patience, but its world feels unlike anything else.',
+         1, 31.4, '2026-11-24 20:55:00'
+  UNION ALL SELECT 8, 5,
+         'Beautiful art, tight controls, and a world full of secrets. Exploring every corner is a joy.',
+         1, 44.7, '2026-11-25 13:25:00'
+  UNION ALL SELECT 9, 5,
+         'The movement and combat feel excellent, and the new kingdom is packed with things to discover.',
+         1, 22.1, '2026-11-26 18:00:00'
+) AS sample
+JOIN games g ON g.game_id = sample.game_id
+JOIN (SELECT account_id FROM users WHERE status = 'active' ORDER BY account_id LIMIT 1) AS u;

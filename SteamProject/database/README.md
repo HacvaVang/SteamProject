@@ -34,6 +34,7 @@ For an existing `store_orders` table, apply `database/migration_store_orders_acc
 - `users` has a `role_id` referencing `roles`; both admins and regular members are supported.
 - `games` is the product catalog. `game_tags` and `product_categories` classify products.
 - `reviews` links one member to one product (one review per member/product).
+- `seed.sql` adds sample reviews for the seeded games when an active account exists. It reuses the first active account and skips any review that account has already written; it does not create login accounts.
 - `news` + `game_news` are product announcements/promotions, matching the existing hub helper's naming.
 - `product_news` is the editorial CMS: every article references exactly one `games.game_id`; `product_news_comments` references an article and optionally a signed-in member.
 - `community_posts` and `community_post_comments` store discussions, guides, screenshots, artwork and video posts.
