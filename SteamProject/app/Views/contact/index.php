@@ -22,12 +22,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (mb_strlen($form['subject']) < 5 || mb_strlen($form['subject']) > 150) { $errors['subject'] = 'Chủ đề phải từ 5 đến 150 ký tự.'; }
     if (mb_strlen($form['message']) < 10 || mb_strlen($form['message']) > 2000) { $errors['message'] = 'Nội dung phải từ 10 đến 2000 ký tự.'; }
     // Prevent accidental double click / rudimentary flooding per session.
-    if (isset($_SESSION['member1_contact_sent_at']) && time() - (int) $_SESSION['member1_contact_sent_at'] < 30) {
+    if (isset($_SESSION['site_contact_sent_at']) && time() - (int) $_SESSION['site_contact_sent_at'] < 30) {
         $errors['form'] = 'Bạn vừa gửi liên hệ. Vui lòng thử lại sau 30 giây.';
     }
     if (!$errors) {
         if (addContact($form)) {
-            $_SESSION['member1_contact_sent_at'] = time();
+            $_SESSION['site_contact_sent_at'] = time();
             header('Location: /contact?sent=1'); exit;
         }
         $errors['form'] = 'Không thể lưu yêu cầu liên hệ. Vui lòng thử lại.';

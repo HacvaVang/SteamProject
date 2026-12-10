@@ -14,8 +14,8 @@ function siteContentDatabase(): ?PDO
     try {
         $candidate = getAppDatabaseConnection();
         // Both tables are required: never split settings and messages across two stores.
-        $candidate->query('SELECT 1 FROM member1_site_settings LIMIT 1');
-        $candidate->query('SELECT 1 FROM member1_contacts LIMIT 1');
+        $candidate->query('SELECT 1 FROM site_content_settings LIMIT 1');
+        $candidate->query('SELECT 1 FROM site_contact_messages LIMIT 1');
         $db = $candidate;
     } catch (Throwable $exception) {
         error_log('[site-content] MySQL tables unavailable: ' . $exception->getMessage());
@@ -52,7 +52,7 @@ function getSettings(): array
     $db = siteContentDatabase();
     if ($db) {
         try {
-            foreach ($db->query('SELECT setting_key, setting_value FROM member1_site_settings') as $row) {
+            foreach ($db->query('SELECT setting_key, setting_value FROM site_content_settings') as $row) {
                 $saved[(string) $row['setting_key']] = (string) $row['setting_value'];
             }
         } catch (Throwable $exception) { error_log('[site-content] Settings read: ' . $exception->getMessage()); }
@@ -77,7 +77,7 @@ function saveSettings(array $data): bool
     if ($db) {
         try {
             $db->beginTransaction();
-            $statement = $db->prepare('INSERT INTO member1_site_settings (setting_key, setting_value) VALUES (:k, :v) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)');
+            $statement = $db->prepare('INSERT INTO site_content_settings (setting_key, setting_value) VALUES (:k, :v) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)');
             foreach ($valid as $key => $value) {
                 $statement->execute([':k' => $key, ':v' => (string) $value]);
             }

@@ -3,8 +3,8 @@
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit('CLI only'); }
 require_once dirname(__DIR__) . '/database/db_connect.php';
 $db = getAppDatabaseConnection();
-$db->query('SELECT 1 FROM member1_contacts LIMIT 1');
-$db->query('SELECT 1 FROM member1_site_settings LIMIT 1');
+$db->query('SELECT 1 FROM site_contact_messages LIMIT 1');
+$db->query('SELECT 1 FROM site_content_settings LIMIT 1');
 $settingsFile = dirname(__DIR__) . '/app/Data/settings.json';
 $contactsFile = dirname(__DIR__) . '/app/Data/contacts.json';
 $settings = is_file($settingsFile) ? json_decode((string) file_get_contents($settingsFile), true) : [];
@@ -17,12 +17,12 @@ if (!isset($settings['open_hours']) && isset($settings['work_hours'])) { $settin
 $keys = ['site_name','logo','hero_image','hero_title','hero_subtitle','intro','phone','email','address','open_hours','facebook','footer_text'];
 $db->beginTransaction();
 try {
-    $saveSetting = $db->prepare('INSERT IGNORE INTO member1_site_settings (setting_key,setting_value) VALUES (:k,:v)');
+    $saveSetting = $db->prepare('INSERT IGNORE INTO site_content_settings (setting_key,setting_value) VALUES (:k,:v)');
     foreach ($keys as $key) {
         if (isset($settings[$key]) && is_scalar($settings[$key])) { $saveSetting->execute([':k'=>$key, ':v'=>(string) $settings[$key]]); }
     }
     // INSERT IGNORE preserves already-imported records, so running twice won't duplicate old IDs.
-    $saveContact = $db->prepare('INSERT IGNORE INTO member1_contacts (id,name,email,phone,subject,message,status,created_at) VALUES (:id,:name,:email,:phone,:subject,:message,:status,:date)');
+    $saveContact = $db->prepare('INSERT IGNORE INTO site_contact_messages (id,name,email,phone,subject,message,status,created_at) VALUES (:id,:name,:email,:phone,:subject,:message,:status,:date)');
     $added = 0;
     foreach ($contacts as $id => $c) {
         if (!is_array($c) || !ctype_digit((string) $id)) { continue; }
