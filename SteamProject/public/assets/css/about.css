@@ -79,6 +79,8 @@
     color: #fff;
     background: linear-gradient(135deg, #2a75bb, #1b2838);
     border: 2px solid #5c7e10;
+    object-fit: cover;
+    border-radius: 50%;
 }
 .member-name { color: #fff; font-weight: 600; }
 .member-role { font-size: 13px; color: #8f98a0; margin-top: 2px; }

@@ -102,6 +102,14 @@ INSERT INTO qa_answers (id, question_id, body, author, created_at, votes, accept
 (5, 1, 'You can also use the client option to repair the installation, then restart the game.', 'helper_new', '2026-11-21 12:00:00', 0, 0, 'pending')
 ON DUPLICATE KEY UPDATE question_id=VALUES(question_id), body=VALUES(body), author=VALUES(author), created_at=VALUES(created_at), votes=VALUES(votes), accepted=VALUES(accepted), status=VALUES(status);
 
+INSERT INTO about_page_content (id, stats_json, features_json, team_json) VALUES
+(1,
+ '[{"value":"1,000+","label":"Games"},{"value":"50,000+","label":"Players"},{"value":"24/7","label":"Community"}]',
+ '[{"title":"Discover","text":"Browse a growing catalog of games with detailed pages, screenshots and system requirements."},{"title":"Play","text":"Buy a game, add it to your library and jump in with a few clicks."},{"title":"Connect","text":"Join community hubs to share guides, reviews, artwork and discussions with other players."}]',
+ '[{"name":"Member One","role":"Project Lead / Backend","avatar_url":""},{"name":"Member Two","role":"Frontend","avatar_url":""},{"name":"Member Three","role":"Database","avatar_url":""},{"name":"Member Four","role":"Community / News","avatar_url":""}]'
+)
+ON DUPLICATE KEY UPDATE stats_json=VALUES(stats_json), features_json=VALUES(features_json), team_json=VALUES(team_json);
+
 -- Editorial articles (what /admin/news manages and /news displays)
 INSERT INTO product_news (game_id, category_id, author_id, title, slug, excerpt, content, status, published_at, meta_title, meta_description, keywords)
 SELECT 1, c.category_id, u.account_id,

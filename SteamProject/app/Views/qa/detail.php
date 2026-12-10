@@ -1,10 +1,12 @@
 <?php
 require __DIR__ . '/../../Helpers/functions.php';
-require __DIR__ . '/../../Helpers/qa_data.php';
+require_once __DIR__ . '/../../Helpers/csrf.php';
+require_once __DIR__ . '/../../Helpers/qa_data.php';
 $all = getQaData();
 
 $styles = ['/public/assets/css/support.css'];
 $scripts = [];
+$qaError = is_string($_GET['error'] ?? null) ? $_GET['error'] : '';
 
 $id = (int) ($_GET['id'] ?? 0);
 $q  = $all[$id] ?? null;
@@ -20,7 +22,7 @@ if (!$q) {
     ?>
     <div class="support-page">
         <h1 class="support-title">Question not found</h1>
-        <p><a href="index.php">Back to Community Q&amp;A</a></p>
+        <p><a href="/qa">Back to Community Q&amp;A</a></p>
     </div>
     <?php
 } else {
@@ -35,11 +37,14 @@ if (!$q) {
 
         <p class="breadcrumb">
             <a href="/">Home</a> &gt;
-            <a href="index.php">Community Q&amp;A</a>
+            <a href="/qa">Community Q&amp;A</a>
         </p>
 
         <?php if (isset($_GET['submitted'])): ?>
             <p class="notice">Thanks! Your answer was submitted and will appear after an admin approves it.</p>
+        <?php endif; ?>
+        <?php if ($qaError !== ''): ?>
+            <p class="notice" role="alert"><?= e(['csrf' => 'Your form expired. Please try again.', 'validation' => 'Your answer must be between 20 and 2000 characters.'][$qaError] ?? 'Unable to submit your answer.') ?></p>
         <?php endif; ?>
 
         <div class="support-grid">
@@ -56,7 +61,7 @@ if (!$q) {
                     <div class="post-body">
                         <p><?= nl2br(e($q['body'])) ?></p>
                         <?php foreach ($q['tags'] as $t): ?>
-                            <a class="tag" href="index.php?tag=<?= urlencode($t) ?>"><?= e($t) ?></a>
+                            <a class="tag" href="/qa?tag=<?= urlencode($t) ?>"><?= e($t) ?></a>
                         <?php endforeach; ?>
                     </div>
                 </div>
@@ -81,8 +86,8 @@ if (!$q) {
                 <?php endif; ?>
 
                 <h2 class="list-heading">Your answer</h2>
-                <!-- TODO: point to the real route once it exists. The server should save it with status 'pending'. -->
-                <form action="/qa/answer" method="post" class="qa-form">
+                <form action="/qa/answer" method="post" class="qa-form" id="answerForm">
+                    <?= csrf_field() ?>
                     <input type="hidden" name="question_id" value="<?= $id ?>">
                     <label for="aBody">Answer</label>
                     <textarea id="aBody" name="body" rows="6" required minlength="20" maxlength="2000"

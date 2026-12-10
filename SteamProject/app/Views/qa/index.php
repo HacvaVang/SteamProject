@@ -1,11 +1,13 @@
 <?php
 require __DIR__ . '/../../Helpers/functions.php';
-require __DIR__ . '/../../Helpers/qa_data.php';
+require_once __DIR__ . '/../../Helpers/csrf.php';
+require_once __DIR__ . '/../../Helpers/qa_data.php';
 $all = getQaData();
 
 $title  = 'Steam Support - Community Q&A';
 $styles = ['/public/assets/css/support.css'];
 $scripts = [];
+$qaError = is_string($_GET['error'] ?? null) ? $_GET['error'] : '';
 
 /* Only approved questions are public. */
 $questions = array_filter($all, function ($q) { return $q['status'] === 'approved'; });
@@ -42,16 +44,19 @@ ob_start();
     <?php if (isset($_GET['submitted'])): ?>
         <p class="notice">Thanks! Your question was submitted and will appear after an admin approves it.</p>
     <?php endif; ?>
+    <?php if ($qaError !== ''): ?>
+        <p class="notice" role="alert"><?= e(['csrf' => 'Your form expired. Please try again.', 'validation' => 'Check the title, details, and tags, then try again.', 'question' => 'That question is no longer available.'][$qaError] ?? 'Unable to submit your question.') ?></p>
+    <?php endif; ?>
 
     <div class="support-grid">
 
         <div class="support-main">
 
             <!-- Ask form (opens inline, no JavaScript) -->
-            <details class="ask-box" <?= isset($_GET['ask']) ? 'open' : '' ?>>
+            <details class="ask-box" <?= isset($_GET['ask']) || $qaError !== '' ? 'open' : '' ?>>
                 <summary class="btn-green">Ask a Question</summary>
-                <!-- TODO: point to the real route once it exists. The server should save it with status 'pending'. -->
                 <form action="/qa/ask" method="post" class="qa-form">
+                    <?= csrf_field() ?>
                     <label for="qTitle">Title</label>
                     <input id="qTitle" name="title" type="text" required minlength="10" maxlength="150"
                            placeholder="Be specific (10-150 characters)">
@@ -105,7 +110,7 @@ ob_start();
                         <span><?= (int) $q['views'] ?> views</span>
                     </div>
                     <div class="q-main">
-                        <a class="q-title" href="qa/detail?id=<?= (int) $id ?>"><?= e($q['title']) ?></a>
+                        <a class="q-title" href="/qa/detail?id=<?= (int) $id ?>"><?= e($q['title']) ?></a>
                         <p class="q-excerpt"><?= e(mb_strimwidth($q['body'], 0, 160, '...')) ?></p>
                         <div class="q-foot">
                             <span>

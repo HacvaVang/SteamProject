@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/../../Helpers/functions.php';
-require __DIR__ . '/../../Helpers/faq_data.php';
+require_once __DIR__ . '/../../Helpers/faq_data.php';
 $data = getFaqData();
 
 $title  = 'Steam Support - FAQ';
@@ -64,7 +64,7 @@ ob_start();
             <?php endif; ?>
 
             <?php foreach ($faqs as $id => $faq): ?>
-                <a class="faq-row" href="faq/detail?id=<?= (int) $id ?>">
+                <a class="faq-row" href="/faq/detail?id=<?= (int) $id ?>">
                     <span class="faq-row-title"><?= e($faq['title']) ?></span>
                     <span class="faq-row-cat"><?= e($faq['cat']) ?></span>
                 </a>

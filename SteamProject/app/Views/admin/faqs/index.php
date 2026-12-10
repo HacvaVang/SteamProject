@@ -1,108 +1,14 @@
 <?php
-require_once __DIR__ . '/../../../Helpers/product_data.php';   // isAdminUser()
 require_once __DIR__ . '/../../../Helpers/functions.php';
-if (!isAdminUser($_SESSION['user'] ?? null)) {
-    http_response_code(403);
-    require __DIR__ . '/../partials/locked.php';
-    return;
-}
 require_once __DIR__ . '/../../../Helpers/admin_ui.php';
-require_once __DIR__ . '/../../../Helpers/faq_data.php';
+require_once __DIR__ . '/../../../Helpers/csrf.php';
 
 $adminPage    = 'faq';
 $adminCrumb   = ['FAQ'];
 $adminHeading = 'Quản lý FAQ';
 $adminActions = [
-    ['Xem trang FAQ', '/app/Views/faq/index.php', false],
+    ['Xem trang FAQ', '/faq', false],
     ['Mở Store', '/products', true],
-];
-
-$data        = getFaqData();
-$categories  = $data['categories'];
-$sessionUser = $currentUser ?? ($_SESSION['user'] ?? null);
-$isAdmin     = isAdminUser($sessionUser);
-
-$error = '';
-$form  = ['id' => 0, 'title' => '', 'cat' => $categories[0], 'body' => ''];
-
-/* ---- Handle add / edit / delete ---- */
-if ($isAdmin && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action = (string) ($_POST['action'] ?? '');
-
-    if ($action === 'save') {
-        $form = [
-            'id'    => (int) ($_POST['id'] ?? 0),
-            'title' => trim((string) ($_POST['title'] ?? '')),
-            'cat'   => (string) ($_POST['cat'] ?? ''),
-            'body'  => trim((string) ($_POST['body'] ?? '')),
-        ];
-        $titleLen = mb_strlen($form['title']);
-        $bodyLen  = mb_strlen($form['body']);
-        $isEdit   = $form['id'] > 0;
-
-        if ($titleLen < 5 || $titleLen > 150) {
-            $error = 'Tiêu đề phải từ 5 đến 150 ký tự.';
-        } elseif (!in_array($form['cat'], $categories, true)) {
-            $error = 'Vui lòng chọn danh mục hợp lệ.';
-        } elseif ($bodyLen < 10 || $bodyLen > 5000) {
-            $error = 'Nội dung phải từ 10 đến 5000 ký tự.';
-        } elseif ($isEdit && !isset($data['faqs'][$form['id']])) {
-            $error = 'Bài viết đang sửa không còn tồn tại.';
-        } else {
-            $blocks = faqTextToBody($form['body']);
-
-            if (!$blocks) {
-                $error = 'Nội dung không được để trống.';
-            } else {
-                if (!$isEdit) {
-                    $form['id'] = $data['faqs'] ? max(array_keys($data['faqs'])) + 1 : 1;
-                }
-                $data['faqs'][$form['id']] = [
-                    'title'   => $form['title'],
-                    'cat'     => $form['cat'],
-                    'updated' => date('Y-m-d'),
-                    'body'    => $blocks,
-                ];
-                ksort($data['faqs']);
-
-                $msg = saveFaqData($data) ? ($isEdit ? 'saved' : 'created') : 'error';
-                header('Location: ' . BASE_URL . '/admin/faqs?msg=' . $msg);
-                exit;
-            }
-        }
-    } elseif ($action === 'delete') {
-        $delId = (int) ($_POST['id'] ?? 0);
-        $msg   = 'error';
-        if (isset($data['faqs'][$delId])) {
-            unset($data['faqs'][$delId]);
-            $msg = saveFaqData($data) ? 'deleted' : 'error';
-        }
-        header('Location: ' . BASE_URL . '/admin/faqs?msg=' . $msg);
-        exit;
-    }
-}
-
-/* ---- Load an article into the form when editing ---- */
-$editId = (int) ($_GET['edit'] ?? 0);
-if ($isAdmin && $error === '' && $editId > 0 && isset($data['faqs'][$editId])) {
-    $f    = $data['faqs'][$editId];
-    $form = ['id' => $editId, 'title' => $f['title'], 'cat' => $f['cat'], 'body' => faqBodyToText($f['body'])];
-}
-
-/* ---- Search + stats ---- */
-$search  = trim(mb_substr((string) ($_GET['q'] ?? ''), 0, 100));
-$visible = array_filter($data['faqs'], function ($f) use ($search) {
-    return $search === '' || mb_stripos($f['title'], $search) !== false;
-});
-$recent = count(array_filter($data['faqs'], function ($f) {
-    return strtotime($f['updated']) >= strtotime('-30 days');
-}));
-
-$stats = [
-    ['label' => 'Tổng bài viết',    'value' => count($data['faqs']), 'note' => 'Bài trong trung tâm hỗ trợ', 'tone' => 'Blue',   'icon' => 'doc'],
-    ['label' => 'Danh mục',         'value' => count($categories),   'note' => 'Nhóm câu hỏi',               'tone' => 'Green',  'icon' => 'tag'],
-    ['label' => 'Cập nhật gần đây', 'value' => $recent,              'note' => 'Trong 30 ngày qua',          'tone' => 'Orange', 'icon' => 'clock'],
-    ['label' => 'Kết quả tìm kiếm', 'value' => count($visible),      'note' => 'Bài phù hợp bộ lọc',         'tone' => 'Purple', 'icon' => 'zoom'],
 ];
 
 $notices = [
@@ -110,14 +16,7 @@ $notices = [
     'saved'   => 'Đã lưu thay đổi.',
     'deleted' => 'Đã xóa bài viết.',
 ];
-$msg = (string) ($_GET['msg'] ?? '');
 ?>
-
-<?php if (!$isAdmin): ?>
-
-    <?php require __DIR__ . '/../partials/locked.php'; ?>
-
-<?php else: ?>
 
     <?php if (isset($notices[$msg])): ?>
         <div class="adminAlertSuccess" role="status"><?= e($notices[$msg]) ?></div>
@@ -129,6 +28,7 @@ $msg = (string) ($_GET['msg'] ?? '');
 
     <!-- Add / edit form -->
     <form method="POST" action="<?= e(BASE_URL) ?>/admin/faqs" class="adminProductForm" id="faqForm">
+        <?= csrf_field() ?>
         <input type="hidden" name="action" value="save">
         <input type="hidden" name="id" value="<?= (int) $form['id'] ?>">
 
@@ -207,7 +107,7 @@ $msg = (string) ($_GET['msg'] ?? '');
                     <?php foreach ($visible as $id => $faq): ?>
                         <tr class="adminProductRow">
                             <td class="adminCellMain">
-                                <a class="adminCellTitle" href="/app/Views/faq/detail.php?id=<?= (int) $id ?>"><?= e($faq['title']) ?></a>
+                                <a class="adminCellTitle" href="/faq/detail?id=<?= (int) $id ?>"><?= e($faq['title']) ?></a>
                                 <span class="adminCellMeta">#<?= (int) $id ?></span>
                             </td>
                             <td><span class="adminStatusPill is-neutral"><?= e($faq['cat']) ?></span></td>
@@ -218,6 +118,7 @@ $msg = (string) ($_GET['msg'] ?? '');
                                        href="<?= e(BASE_URL) ?>/admin/faqs?edit=<?= (int) $id ?>#faqForm">Sửa</a>
                                     <form method="POST" action="<?= e(BASE_URL) ?>/admin/faqs" class="inlineDeleteForm"
                                           data-confirm="Xóa bài viết này vĩnh viễn?">
+                                        <?= csrf_field() ?>
                                         <input type="hidden" name="action" value="delete">
                                         <input type="hidden" name="id" value="<?= (int) $id ?>">
                                         <button type="submit" class="adminButton adminButtonSmall adminButtonDanger">Xóa</button>
@@ -233,5 +134,3 @@ $msg = (string) ($_GET['msg'] ?? '');
             <?php endif; ?>
         </div>
     </section>
-
-<?php endif; ?>

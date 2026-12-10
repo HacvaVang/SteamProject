@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../../Helpers/contact_data.php';
 
 $adminNav = [
     'settings' => ['Thông tin trang', '/admin/settings', 'settings'],
+    'about'    => ['Trang About', '/admin/about', 'settings'],
     'contacts' => ['Liên hệ khách hàng', '/admin/contacts', 'contacts'],
     'products' => ['Sản phẩm', '/admin/products', 'grid'],
     'news'     => ['Tin tức', '/admin/news', 'news'],
