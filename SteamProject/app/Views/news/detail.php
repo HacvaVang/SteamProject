@@ -6,8 +6,6 @@ $hubGame = $hub['game'];
 $vendorStyles = ['https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css'];
 $styles = [ASSET_URL . '/assets/css/news.css'];
 $scripts = [
-    'https://cdn.jsdelivr.net/npm/jquery@3.6.1/dist/jquery.slim.min.js',
-    'https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js',
     ASSET_URL . '/assets/js/news.js',
 ];
 ob_start();

@@ -25,46 +25,22 @@
     font-size: 10px;
 }
 .adminNewsTab.is-active span { background: #eef2ff; color: #465fff; }
-.adminNewsTab:focus-visible,
-.adminWysiwygBar button:focus-visible { outline: 2px solid #465fff; outline-offset: 2px; }
+.adminNewsTab:focus-visible { outline: 2px solid #465fff; outline-offset: 2px; }
 
-#panelArticles[hidden],
-#panelPosts[hidden],
-#panelComments[hidden],
-#commentTools[hidden],
-.adminNewsEditor[hidden],
-.adminNewsEditor [hidden],
-.adminSelectedProduct[hidden],
-#newsListView[hidden],
-.adminNewsWrap [hidden] { display: none !important; }
-
-.adminNewsWrap .adminCommerceTabs { border-bottom: 1px solid #eaecf0; }
-.adminNewsWrap .adminCatalogHeader { padding: 18px 20px 14px; }
-.adminNewsWrap .adminSearchForm { padding: 0 20px 14px; }
-.adminNewsWrap .adminSearchBox { flex: 1 1 240px; }
+#panelArticles[hidden], #panelPosts[hidden], #panelComments[hidden], #commentTools[hidden], .adminNewsEditor[hidden], .adminNewsEditor [hidden], .adminSelectedProduct[hidden], #newsListView[hidden] { display: none !important; }
 
 /* Table cells */
-.adminNewsTable .adminProductImage { width: 56px; height: 42px; border-radius: 6px; }
+
 .adminNewsTable .adminProductInfo strong { max-width: 340px; white-space: normal; }
 .adminNewsTable .adminProductSummary { max-width: 340px; }
-.adminNewsThumbFallback {
-    display: grid;
-    width: 100%;
-    height: 100%;
-    place-items: center;
-    color: #fff;
-    font-size: 15px;
-    font-weight: 700;
-}
-.adminStatusPill.is-published,
-.adminStatusPill.is-approved { background: #ecfdf3; color: #027a48; }
-.adminStatusPill.is-draft,
+
+/* Status pills: the class is built in admin-news.js as "is-" + status */
+.adminStatusPill.is-published { background: #ecfdf3; color: #027a48; }
 .adminStatusPill.is-pending { background: #fffaeb; color: #b54708; }
-.adminStatusPill.is-hidden,
-.adminStatusPill.is-archived { background: #f2f4f7; color: #475467; }
+.adminStatusPill.is-hidden { background: #f2f4f7; color: #475467; }
 .adminStatusPill.is-removed { background: #fef3f2; color: #b42318; }
 .adminCommentText { max-width: 360px; margin: 0; color: #344054; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
-.adminCommentMeta { display: block; margin-top: 3px; color: #98a2b3; font-size: 10px; }
+
 .adminRowActions { flex-wrap: wrap; }
 
 /* Numbered pagination */
@@ -113,7 +89,7 @@
 .adminNewsSide { display: flex; flex-direction: column; gap: 14px; }
 .adminSideCard { padding: 14px; border: 1px solid #eaecf0; border-radius: 8px; background: #fcfcfd; }
 .adminSideCard h3 { margin: 0 0 12px; color: #101828; font-size: 13px; font-weight: 650; }
-.adminFieldLabel { color: #344054; font-size: 11px; font-weight: 600; }
+
 .adminSelect,
 .adminField select {
     width: 100%;
@@ -127,66 +103,16 @@
     font-size: 12px;
 }
 .adminSelect:focus, .adminField select:focus { border-color: #8098f9; box-shadow: 0 0 0 3px rgba(70, 95, 255, .12); outline: none; }
-.adminFieldHelp { margin: 0; color: #98a2b3; font-size: 10px; text-align: right; }
+
 .adminFieldError { display: none; margin: 0; color: #d92d20; font-size: 11px; }
 .adminFieldError.is-visible { display: block; }
-.adminField input[aria-invalid="true"],
-.adminField textarea[aria-invalid="true"],
-.adminField select[aria-invalid="true"],
-.adminWysiwyg.is-invalid,
-.adminDropzone.is-invalid { border-color: #f04438; }
+.adminField input[aria-invalid="true"], .adminField textarea[aria-invalid="true"], .adminField select[aria-invalid="true"] { border-color: #f04438; }
 
 /* WYSIWYG */
-.adminWysiwyg { border: 1px solid #d0d5dd; border-radius: 6px; background: #fff; overflow: hidden; }
-.adminWysiwyg:focus-within { border-color: #8098f9; box-shadow: 0 0 0 3px rgba(70, 95, 255, .12); }
-.adminWysiwygBar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px; border-bottom: 1px solid #eaecf0; background: #f9fafb; }
-.adminWysiwygBar button {
-    min-width: 30px;
-    height: 28px;
-    padding: 0 7px;
-    border: 1px solid transparent;
-    border-radius: 5px;
-    background: none;
-    color: #344054;
-    cursor: pointer;
-    font: inherit;
-    font-size: 11px;
-}
-.adminWysiwygBar button:hover { border-color: #d0d5dd; background: #fff; }
-.adminWysiwygSep { width: 1px; height: 18px; margin: 0 3px; background: #d0d5dd; }
-.adminWysiwygArea { min-height: 260px; max-height: 520px; padding: 12px 14px; overflow-y: auto; outline: none; color: #101828; font-size: 13px; line-height: 1.65; }
-.adminWysiwygArea h2 { margin: 14px 0 6px; font-size: 18px; }
-.adminWysiwygArea h3 { margin: 12px 0 6px; font-size: 15px; }
-.adminWysiwygArea p { margin: 0 0 10px; }
-.adminWysiwygArea blockquote { margin: 10px 0; padding: 4px 12px; border-left: 3px solid #465fff; color: #475467; }
-.adminWysiwygArea a { color: #465fff; }
 
 /* Dropzone */
-.adminDropzone {
-    position: relative;
-    display: grid;
-    min-height: 140px;
-    place-items: center;
-    overflow: hidden;
-    border: 2px dashed #d0d5dd;
-    border-radius: 8px;
-    background: #fff;
-    text-align: center;
-    transition: border-color .15s ease, background-color .15s ease;
-}
-.adminDropzone.is-dragover { border-color: #465fff; background: #eef2ff; }
-.adminDropzone input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.adminDropzone img { display: block; width: 100%; max-height: 190px; object-fit: cover; }
-.adminDropzoneText { display: flex; flex-direction: column; gap: 4px; padding: 14px; pointer-events: none; }
-.adminDropzoneText strong { color: #344054; font-size: 12px; }
-.adminDropzoneText span { color: #98a2b3; font-size: 10px; }
-.adminRemoveThumb { margin-top: 8px; }
 
 /* SERP preview */
-.adminSerp { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid #eaecf0; border-radius: 6px; background: #fff; }
-.adminSerpUrl { color: #027a48; font-size: 10px; overflow-wrap: anywhere; }
-.adminSerpTitle { color: #1a0dab; font-size: 14px; overflow-wrap: anywhere; }
-.adminSerpDesc { color: #475467; font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
 
 .adminNewsEditor .adminFormFooter { margin-top: 6px; }
 
@@ -194,25 +120,16 @@
     .adminNewsEditorGrid { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
-    .adminNewsWrap .adminSearchBox { flex: none; }
-    .adminNewsWrap .adminStatusFilter { width: 100%; }
+    
+    
     .adminNewsEditor { padding: 15px 12px 12px; }
-    .adminNewsWrap .adminCatalogHeader,
-    .adminNewsWrap .adminSearchForm,
     .adminPager { padding-right: 12px; padding-left: 12px; }
-    .adminNewsWrap .adminCommerceTabs { padding: 0 12px; }
+    
     .adminNewsEditor .adminRowActions { width: 100%; }
     .adminNewsEditor .adminRowActions .adminButton { flex: 1; }
 }
 
-@media (max-width: 800px) {
-    /* admin-products.css uses 1fr (min-content floor), which lets wide tables stretch the page */
-    .adminNewsWrap { grid-template-columns: minmax(0, 1fr); }
-    .adminNewsWrap .adminTableWrap { overflow-x: auto; }
-}
-
 /* keep the absolutely-positioned .visuallyHidden header cell inside the scroll area */
-.adminNewsWrap .adminTableWrap { position: relative; }
 
 /* Product picker: search a product, then manage its articles, posts and comments */
 .adminProductPicker { padding: 16px 20px 4px; }
@@ -243,5 +160,4 @@
 .adminCheckRow input { width: 16px; height: 16px; }
 .adminCommentEditorBody { max-width: 720px; }
 .adminCommentTargetInfo { margin: 0 0 14px; padding: 10px 12px; border: 1px solid #eaecf0; border-radius: 8px; background: #fcfcfd; color: #344054; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
-.adminProductLink { color: #465fff; font-size: 11px; font-weight: 600; text-decoration: none; }
-.adminProductLink:hover { text-decoration: underline; }
+
