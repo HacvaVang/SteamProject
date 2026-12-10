@@ -10,7 +10,7 @@ $adminPage    = 'qa';
 $adminCrumb   = ['Q&A'];
 $adminHeading = 'Kiểm duyệt Q&A';
 $adminActions = [
-    ['Xem trang Q&A', '/app/Views/qa/index.php', false],
+    ['Xem trang Q&A', '/qa', false],
     ['Mở Store', '/products', true],
 ];
 

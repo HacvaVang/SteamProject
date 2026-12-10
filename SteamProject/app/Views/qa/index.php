@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/../../Helpers/functions.php';
 require_once __DIR__ . '/../../Helpers/csrf.php';
-require __DIR__ . '/../../Helpers/qa_data.php';
+require_once __DIR__ . '/../../Helpers/qa_data.php';
 $all = getQaData();
 
 $title  = 'Steam Support - Community Q&A';
@@ -110,7 +110,7 @@ ob_start();
                         <span><?= (int) $q['views'] ?> views</span>
                     </div>
                     <div class="q-main">
-                        <a class="q-title" href="qa/detail?id=<?= (int) $id ?>"><?= e($q['title']) ?></a>
+                        <a class="q-title" href="/qa/detail?id=<?= (int) $id ?>"><?= e($q['title']) ?></a>
                         <p class="q-excerpt"><?= e(mb_strimwidth($q['body'], 0, 160, '...')) ?></p>
                         <div class="q-foot">
                             <span>

@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/../../Helpers/functions.php';
 require_once __DIR__ . '/../../Helpers/csrf.php';
-require __DIR__ . '/../../Helpers/qa_data.php';
+require_once __DIR__ . '/../../Helpers/qa_data.php';
 $all = getQaData();
 
 $styles = ['/public/assets/css/support.css'];
@@ -22,7 +22,7 @@ if (!$q) {
     ?>
     <div class="support-page">
         <h1 class="support-title">Question not found</h1>
-        <p><a href="index.php">Back to Community Q&amp;A</a></p>
+        <p><a href="/qa">Back to Community Q&amp;A</a></p>
     </div>
     <?php
 } else {
@@ -37,7 +37,7 @@ if (!$q) {
 
         <p class="breadcrumb">
             <a href="/">Home</a> &gt;
-            <a href="index.php">Community Q&amp;A</a>
+            <a href="/qa">Community Q&amp;A</a>
         </p>
 
         <?php if (isset($_GET['submitted'])): ?>
@@ -61,7 +61,7 @@ if (!$q) {
                     <div class="post-body">
                         <p><?= nl2br(e($q['body'])) ?></p>
                         <?php foreach ($q['tags'] as $t): ?>
-                            <a class="tag" href="index.php?tag=<?= urlencode($t) ?>"><?= e($t) ?></a>
+                            <a class="tag" href="/qa?tag=<?= urlencode($t) ?>"><?= e($t) ?></a>
                         <?php endforeach; ?>
                     </div>
                 </div>

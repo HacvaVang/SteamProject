@@ -11,7 +11,7 @@ $adminCrumb   = ['Q&A', 'Câu hỏi #' . $id];
 $adminHeading = 'Chi tiết câu hỏi';
 $adminActions = [['← Danh sách kiểm duyệt', '/admin/qa', false]];
 if ($q && $q['status'] === 'approved') {
-    $adminActions[] = ['Xem trang công khai', '/app/Views/qa/detail.php?id=' . $id, true];
+    $adminActions[] = ['Xem trang công khai', '/qa/detail?id=' . $id, true];
 }
 
 ?>

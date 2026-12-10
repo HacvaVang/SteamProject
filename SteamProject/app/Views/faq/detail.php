@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/../../Helpers/functions.php';
-require __DIR__ . '/../../Helpers/faq_data.php';
+require_once __DIR__ . '/../../Helpers/faq_data.php';
 $data = getFaqData();
 
 $styles = ['/public/assets/css/support.css'];
@@ -17,7 +17,7 @@ if (!$faq) {
     ?>
     <div class="support-page">
         <h1 class="support-title">Article not found</h1>
-        <p><a href="index.php">Back to the FAQ</a></p>
+        <p><a href="/faq">Back to the FAQ</a></p>
     </div>
     <?php
 } else {
@@ -30,8 +30,8 @@ if (!$faq) {
 
         <p class="breadcrumb">
             <a href="/">Home</a> &gt;
-            <a href="index.php">FAQ</a> &gt;
-            <a href="index.php?cat=<?= urlencode($faq['cat']) ?>"><?= e($faq['cat']) ?></a>
+            <a href="/faq">FAQ</a> &gt;
+            <a href="/faq?cat=<?= urlencode($faq['cat']) ?>"><?= e($faq['cat']) ?></a>
         </p>
 
         <div class="support-grid">
@@ -65,7 +65,7 @@ if (!$faq) {
                             <h3>Related articles</h3>
                             <ul class="side-links">
                                 <?php foreach ($related as $rid => $r): ?>
-                                    <li><a href="detail.php?id=<?= (int) $rid ?>"><?= e($r['title']) ?></a></li>
+                                    <li><a href="/faq/detail?id=<?= (int) $rid ?>"><?= e($r['title']) ?></a></li>
                                 <?php endforeach; ?>
                             </ul>
                         </div>

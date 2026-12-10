@@ -7,7 +7,7 @@ $adminPage    = 'faq';
 $adminCrumb   = ['FAQ'];
 $adminHeading = 'Quản lý FAQ';
 $adminActions = [
-    ['Xem trang FAQ', '/app/Views/faq/index.php', false],
+    ['Xem trang FAQ', '/faq', false],
     ['Mở Store', '/products', true],
 ];
 
@@ -107,7 +107,7 @@ $notices = [
                     <?php foreach ($visible as $id => $faq): ?>
                         <tr class="adminProductRow">
                             <td class="adminCellMain">
-                                <a class="adminCellTitle" href="/app/Views/faq/detail.php?id=<?= (int) $id ?>"><?= e($faq['title']) ?></a>
+                                <a class="adminCellTitle" href="/faq/detail?id=<?= (int) $id ?>"><?= e($faq['title']) ?></a>
                                 <span class="adminCellMeta">#<?= (int) $id ?></span>
                             </td>
                             <td><span class="adminStatusPill is-neutral"><?= e($faq['cat']) ?></span></td>
