@@ -5,12 +5,6 @@
      Editorial articles are only kept (read-only) to label and target article comments. */
   let GAMES = [];
   const PAGE_SIZE = 5;
-  // Same fixed lists the public hub and the server validate against.
-  const GUIDE_CATS = ['Co-op', 'Multiplayer', 'Gameplay Basics', 'Modding Or Configuration', 'Secrets', 'Walkthroughs',
-    'Game Modes', 'Achievements', 'Characters', 'Weapons', 'Workshop', 'Maps Or Levels',
-    'Story Or Lore', 'Classes', 'Loot', 'Crafting', 'Trading'];
-  const DISCUSSION_SUBS = ['General Discussions', 'Looking for Group', 'Help & Troubleshooting',
-    'Feedback & Suggestions', 'Early Access Feedback'];
   let articles = [];
   let comments = [];
   let posts = [];
@@ -74,8 +68,8 @@
   const notice = $('#newsNotice');
   const state = {
     tab: 'posts',
-    comment: { page: 1, q: '', source: '', status: '' },
-    post: { page: 1, q: '', type: '', status: '' },
+    comment: { page: 1, q: '', source: '' },
+    post: { page: 1, q: '' },
     game: '', // selected product id ('' = none chosen)
     productQuery: ''
   };
@@ -88,11 +82,6 @@
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(() => { notice.hidden = true; }, 4000);
   }
-
-  const statusLabel = {
-    published: 'Đang hiển thị',
-    pending: 'Chờ duyệt', approved: 'Đã duyệt', hidden: 'Đã ẩn', removed: 'Đã gỡ'
-  };
 
   /* ------------------------------ pagination ------------------------- */
   function pageList(current, total) {
@@ -130,14 +119,10 @@
     });
   }
 
-  /* ------------------------------ stats ------------------------------ */
-  function renderStats() {
+  /* --------------------------- tab counts ---------------------------- */
+  function renderTabCounts() {
     const ps = posts.filter(inScope);
     const all = allComments().filter(inScope);
-    $('#statPosts').textContent = ps.length;
-    $('#statPostsPublished').textContent = ps.filter((p) => p.status === 'published').length;
-    $('#statPostsPending').textContent = ps.filter((p) => p.status === 'pending').length;
-    $('#statPending').textContent = all.filter((c) => c.status === 'pending').length;
     $('#tabPostsCount').textContent = ps.length;
     $('#tabCommentsCount').textContent = all.length;
   }
@@ -157,23 +142,20 @@
   function allComments() {
     const fromArticles = comments.map((c) => ({
       key: 'a' + c.id, source: 'article', id: c.id, targetId: c.articleId, gameId: c.gameId, user: c.user, text: c.text,
-      date: String(c.date || '').slice(0, 16), title: articleTitle(c.articleId),
-      status: c.status === 'approved' ? 'published' : c.status
+      date: String(c.date || '').slice(0, 16), title: articleTitle(c.articleId)
     }));
     const fromPosts = postComments.map((c) => ({
       key: 'p' + c.id, source: 'post', id: c.id, targetId: c.postId, gameId: c.gameId, user: c.user, text: c.text,
-      date: String(c.date || '').slice(0, 16), title: c.postTitle, status: c.status
+      date: String(c.date || '').slice(0, 16), title: c.postTitle
     }));
     return fromArticles.concat(fromPosts);
   }
-
-  const commentStatusLabel = { published: 'Đang hiển thị', pending: 'Chờ duyệt', hidden: 'Đã ẩn', removed: 'Đã gỡ' };
 
   function filteredComments() {
     const f = state.comment;
     const tokens = normalize(f.q).split(' ').filter(Boolean);
     return allComments()
-      .filter((c) => inScope(c) && (!f.source || c.source === f.source) && (!f.status || c.status === f.status))
+      .filter((c) => inScope(c) && (!f.source || c.source === f.source))
       .filter((c) => !tokens.length || tokens.every((t) => normalize([c.user, c.text, c.title].join(' ')).includes(t)))
       .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   }
@@ -186,17 +168,12 @@
     const list = filteredComments();
     const start = (state.comment.page - 1) * PAGE_SIZE;
     $('#commentRows').innerHTML = list.slice(start, start + PAGE_SIZE).map((c) => {
-      const show = c.status !== 'published'
-        ? `<button type="button" class="adminButton adminButtonSmall adminButtonSecondary" data-csource="${c.source}" data-cstatus="published" data-id="${c.id}">Hiện</button>` : '';
-      const hide = c.status !== 'hidden'
-        ? `<button type="button" class="adminButton adminButtonSmall adminButtonSecondary" data-csource="${c.source}" data-cstatus="hidden" data-id="${c.id}">Ẩn</button>` : '';
       return `<tr class="adminProductRow">
         <td><div class="adminRecordIdentity"><strong>${esc(c.user)}</strong><small>${esc(c.date)}</small></div></td>
         <td><p class="adminCommentText">${esc(c.text)}</p></td>
         <td><span class="adminSourcePill">${c.source === 'article' ? 'Bài viết' : 'Cộng đồng'}</span><br>${esc(c.title)}</td>
-        <td><span class="adminStatusPill is-${esc(c.status)}">${commentStatusLabel[c.status] || esc(c.status)}</span></td>
         <td><div class="adminRowActions">
-          <button type="button" class="adminButton adminButtonSmall adminButtonSecondary" data-cedit="${c.key}">Sửa</button>${show}${hide}
+          <button type="button" class="adminButton adminButtonSmall adminButtonSecondary" data-cedit="${c.key}">Sửa</button>
           <button type="button" class="adminButton adminButtonSmall adminButtonDanger" data-csource="${c.source}" data-cdelete="${c.id}">Xóa</button>
         </div></td>
       </tr>`;
@@ -206,14 +183,12 @@
   }
 
   /* --------------------------- community posts ----------------------- */
-  const typeLabel = { Discussion: 'Thảo luận', Screenshot: 'Ảnh chụp', Artwork: 'Tranh', Video: 'Video', Guide: 'Hướng dẫn' };
-
   function filteredPosts() {
     const f = state.post;
     const tokens = normalize(f.q).split(' ').filter(Boolean);
     return posts
-      .filter((p) => inScope(p) && (!f.type || p.type === f.type) && (!f.status || p.status === f.status))
-      .filter((p) => !tokens.length || tokens.every((t) => normalize([p.id, p.title, p.excerpt, p.author, p.gameName, p.category].join(' ')).includes(t)))
+      .filter((p) => inScope(p))
+      .filter((p) => !tokens.length || tokens.every((t) => normalize([p.id, p.title, p.excerpt, p.author, p.gameName].join(' ')).includes(t)))
       .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   }
 
@@ -221,24 +196,17 @@
     const list = filteredPosts();
     const start = (state.post.page - 1) * PAGE_SIZE;
     $('#postRows').innerHTML = list.slice(start, start + PAGE_SIZE).map((p) => {
-      const showBtn = p.status !== 'published'
-        ? `<button type="button" class="adminButton adminButtonSmall adminButtonSecondary" data-pstatus="published" data-id="${p.id}">Hiện</button>` : '';
-      const hideBtn = p.status === 'published'
-        ? `<button type="button" class="adminButton adminButtonSmall adminButtonSecondary" data-pstatus="hidden" data-id="${p.id}">Ẩn</button>` : '';
-      const pinBtn = `<button type="button" class="adminButton adminButtonSmall adminButtonSecondary" data-ppin="${p.pinned ? 'unpin' : 'pin'}" data-id="${p.id}">${p.pinned ? 'Bỏ ghim' : 'Ghim'}</button>`;
       return `<tr class="adminProductRow">
         <td><div class="adminProductInfo">
-          <strong>${esc(p.title)}${p.pinned ? ' 📌' : ''}</strong>
-          <small>#${p.id} · ${esc(p.author)} · ${formatDate(p.date)}${p.category ? ' · ' + esc(p.category) : ''}</small>
+          <strong>${esc(p.title)}</strong>
+          <small>#${p.id} · ${esc(p.author)} · ${formatDate(p.date)}</small>
           <span class="adminProductSummary">${esc(p.excerpt)}</span>
         </div></td>
         <td>${esc(p.gameName)}</td>
-        <td>${esc(typeLabel[p.type] || p.type)}</td>
-        <td><span class="adminStatusPill is-${esc(p.status)}">${statusLabel[p.status] || esc(p.status)}</span></td>
         <td><button type="button" class="adminButton adminButtonSmall adminButtonSecondary" data-view-post-comments="${p.id}">${p.commentCount}</button></td>
         <td><div class="adminRowActions">
-          ${p.status === 'published' ? `<a class="adminButton adminButtonSmall adminButtonSecondary" href="${publicUrl(p.gameId, 'p' + p.id)}" target="_blank" rel="noopener">Xem</a>` : ''}
-          <button type="button" class="adminButton adminButtonSmall adminButtonSecondary" data-pedit="${p.id}">Sửa</button>${showBtn}${hideBtn}${pinBtn}
+          <a class="adminButton adminButtonSmall adminButtonSecondary" href="${publicUrl(p.gameId, 'p' + p.id)}" target="_blank" rel="noopener">Xem</a>
+          <button type="button" class="adminButton adminButtonSmall adminButtonSecondary" data-pedit="${p.id}">Sửa</button>
           <button type="button" class="adminButton adminButtonSmall adminButtonDanger" data-pdelete="${p.id}">Xóa</button>
         </div></td>
       </tr>`;
@@ -259,11 +227,7 @@
     const id = String(g.game_id);
     const mine = (row) => String(row.gameId) === id;
     const cmts = allComments().filter(mine);
-    return {
-      posts: posts.filter(mine).length,
-      comments: cmts.length,
-      pending: cmts.filter((c) => c.status === 'pending').length
-    };
+    return { posts: posts.filter(mine).length, comments: cmts.length };
   }
 
   function renderProductPicker() {
@@ -279,10 +243,9 @@
     if (!matches.length) { box.innerHTML = '<p class="adminProductResultsNote">Không tìm thấy sản phẩm nào.</p>'; return; }
     box.innerHTML = shown.map((g) => {
       const n = productCounts(g);
-      const pending = n.pending ? ` · ${n.pending} chờ duyệt` : '';
       return `<button type="button" class="adminProductOption${String(g.game_id) === state.game ? ' is-active' : ''}" role="listitem" data-product="${Number(g.game_id)}">
         <strong>${esc(g.name)}</strong>
-        <small>${n.posts} bài đăng · ${n.comments} bình luận${pending}</small>
+        <small>${n.posts} bài đăng · ${n.comments} bình luận</small>
       </button>`;
     }).join('') + (matches.length > shown.length
       ? `<p class="adminProductResultsNote">Hiển thị ${shown.length}/${matches.length} sản phẩm, hãy nhập thêm để thu hẹp.</p>` : '');
@@ -305,7 +268,7 @@
   function renderAll() {
     renderProductPicker();
     renderHeadings();
-    renderStats();
+    renderTabCounts();
     renderComments();
     renderPosts();
   }
@@ -352,8 +315,8 @@
       });
     }
   }
-  bindFilter($('#commentFilters'), 'comment', { q: $('#commentSearch'), source: $('#commentSourceFilter'), status: $('#commentStatusFilter') });
-  bindFilter($('#postFilters'), 'post', { q: $('#postSearch'), type: $('#postTypeFilter'), status: $('#postStatusFilter') });
+  bindFilter($('#commentFilters'), 'comment', { q: $('#commentSearch'), source: $('#commentSourceFilter') });
+  bindFilter($('#postFilters'), 'post', { q: $('#postSearch') });
 
   /* Product picker: type to search products, click one to manage it. */
   const productSearch = $('#productSearch');
@@ -386,8 +349,6 @@
     if (!btn) return;
     const id = Number(btn.dataset.id || btn.dataset.pdelete || btn.dataset.viewPostComments || btn.dataset.pedit);
     if (btn.dataset.pedit) { openPostEditor(id); return; }
-    if (btn.dataset.pstatus) moderate('/admin/news/post', { id, action: btn.dataset.pstatus }, 'Đã cập nhật trạng thái bài đăng.');
-    if (btn.dataset.ppin) moderate('/admin/news/post', { id, action: btn.dataset.ppin }, 'Đã cập nhật ghim bài đăng.');
     if (btn.dataset.pdelete && confirm(`Xóa bài đăng "${postTitle(id)}"? Các bình luận của bài đăng cũng sẽ bị xóa.`)) {
       moderate('/admin/news/post', { id, action: 'delete' }, `Đã xóa bài đăng #${id}.`);
     }
@@ -399,10 +360,9 @@
 
   function openProductComments(gameId, title, source) {
     selectProduct(gameId);
-    state.comment = { page: 1, q: title, source, status: '' };
+    state.comment = { page: 1, q: title, source };
     $('#commentSearch').value = title;
     $('#commentSourceFilter').value = source;
-    $('#commentStatusFilter').value = '';
     renderComments();
     switchTab('comments');
   }
@@ -418,11 +378,6 @@
     }
     const url = btn.dataset.csource === 'article' ? '/admin/news/comment' : '/admin/news/post-comment';
     const id = Number(btn.dataset.id || btn.dataset.cdelete);
-    if (btn.dataset.cstatus) {
-      // Article comments call "visible" approved; community comments call it published.
-      const action = btn.dataset.cstatus === 'published' && btn.dataset.csource === 'article' ? 'approved' : btn.dataset.cstatus;
-      moderate(url, { id, action }, 'Đã cập nhật bình luận.');
-    }
     if (btn.dataset.cdelete && confirm('Xóa bình luận này?')) {
       moderate(url, { id, action: 'delete' }, 'Đã xóa bình luận.');
     }
@@ -458,21 +413,8 @@
 
   /* ------------------------ community post editor -------------------- */
   const pf = {
-    id: $('#pId'), title: $('#pTitle'), body: $('#pBody'), video: $('#pVideo'), game: $('#pGame'),
-    type: $('#pType'), sub: $('#pSub'), category: $('#pCategory'), status: $('#pStatus'), pinned: $('#pPinned')
+    id: $('#pId'), title: $('#pTitle'), body: $('#pBody'), video: $('#pVideo'), game: $('#pGame')
   };
-  pf.sub.innerHTML = DISCUSSION_SUBS.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
-  pf.category.innerHTML = '<option value="">— Chọn danh mục —</option>'
-    + GUIDE_CATS.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
-
-  // Discussions have a sub-forum, guides a category and videos a link; the server ignores the rest.
-  function syncPostTypeFields() {
-    const type = pf.type.value;
-    $('#pSubField').hidden = type !== 'Discussion';
-    $('#pCategoryField').hidden = type !== 'Guide';
-    $('#pVideoField').hidden = type !== 'Video';
-  }
-  pf.type.addEventListener('change', syncPostTypeFields);
 
   function openPostEditor(id) {
     const post = id ? posts.find((x) => x.id === id) : null;
@@ -482,13 +424,7 @@
     pf.body.value = post ? post.body : '';
     pf.video.value = post ? post.video : '';
     pf.game.value = post ? String(post.gameId) : (state.game || (GAMES[0] ? String(GAMES[0].game_id) : ''));
-    pf.type.value = post ? post.type : 'Discussion';
-    pf.sub.value = post && post.subCategory ? post.subCategory : DISCUSSION_SUBS[0];
-    pf.category.value = post ? post.guideCategory : '';
-    pf.status.value = post ? post.status : 'published';
-    pf.pinned.checked = post ? Boolean(post.pinned) : false;
     $('#postEditorHeading').textContent = post ? `Chỉnh sửa bài đăng #${post.id}` : 'Thêm bài đăng';
-    syncPostTypeFields();
     showEditor(postEditor);
     pf.title.focus();
   }
@@ -502,8 +438,7 @@
     if (title.length < 5 || title.length > 150) errors.pTitle = 'Tiêu đề phải từ 5 đến 150 ký tự.';
     if (body.length < 10 || body.length > 10000) errors.pBody = 'Nội dung phải từ 10 đến 10.000 ký tự.';
     if (!pf.game.value || !GAMES.some((game) => String(game.game_id) === pf.game.value)) errors.pGame = 'Vui lòng chọn game.';
-    if (pf.type.value === 'Guide' && !GUIDE_CATS.includes(pf.category.value)) errors.pCategory = 'Vui lòng chọn danh mục hướng dẫn.';
-    if (pf.type.value === 'Video' && video && !/^https?:\/\//i.test(video)) errors.pVideo = 'Liên kết video phải bắt đầu bằng http:// hoặc https://.';
+    if (video && !/^https?:\/\//i.test(video)) errors.pVideo = 'Liên kết video phải bắt đầu bằng http:// hoặc https://.';
     Object.entries(errors).forEach(([fieldId, message]) => setError(fieldId, message, postEditor));
     const firstId = Object.keys(errors)[0];
     if (firstId) document.getElementById(firstId).focus();
@@ -517,14 +452,9 @@
     const body = new FormData();
     body.append('id', pf.id.value);
     body.append('game_id', pf.game.value);
-    body.append('type', pf.type.value);
     body.append('title', pf.title.value.trim());
     body.append('body', pf.body.value.trim());
-    body.append('sub', pf.sub.value);
-    body.append('category', pf.category.value);
     body.append('video', pf.video.value.trim());
-    body.append('status', pf.status.value);
-    if (pf.pinned.checked) body.append('pinned', '1');
     const saveButton = $('#postSaveBtn');
     saveButton.disabled = true;
     try {
@@ -544,36 +474,32 @@
 
   /* --------------------------- comment editor ------------------------ */
   const cf = {
-    id: $('#cId'), sourceFixed: $('#cSourceFixed'), source: $('#cSource'), target: $('#cTarget'),
-    content: $('#cContent'), status: $('#cStatus')
+    id: $('#cId'), sourceFixed: $('#cSourceFixed'), target: $('#cTarget'),
+    content: $('#cContent')
   };
 
-  // A new comment is attached to one article or post of the product being managed.
+  // A new comment is attached to one community post of the product being managed.
   function fillCommentTargets() {
-    const rows = (cf.source.value === 'article' ? articles : posts).filter(inScope);
-    cf.target.innerHTML = '<option value="">— Chọn —</option>' + rows.map((row) =>
+    cf.target.innerHTML = '<option value="">— Chọn —</option>' + posts.filter(inScope).map((row) =>
       `<option value="${row.id}">#${row.id} · ${esc(row.title)}</option>`).join('');
   }
-  cf.source.addEventListener('change', fillCommentTargets);
 
   function openCommentEditor(existing) {
     clearErrors(commentEditor);
     cf.id.value = existing ? existing.id : '';
     cf.sourceFixed.value = existing ? existing.source : '';
     cf.content.value = existing ? existing.text : '';
-    cf.status.value = existing ? existing.status : 'published';
     const info = $('#cTargetInfo');
     $('#cTargetPicker').hidden = Boolean(existing);
     info.hidden = !existing;
     if (existing) {
       info.textContent = `${existing.source === 'article' ? 'Bài viết' : 'Bài đăng cộng đồng'}: ${existing.title} · Người bình luận: ${existing.user}`;
     } else {
-      cf.source.value = 'post';
       fillCommentTargets();
     }
     $('#commentEditorHeading').textContent = existing ? `Chỉnh sửa bình luận #${existing.id}` : 'Thêm bình luận';
     $('#commentEditorHint').textContent = existing
-      ? 'Chỉ nội dung và trạng thái có thể thay đổi.'
+      ? 'Chỉ nội dung có thể thay đổi.'
       : 'Bình luận mới được đăng dưới tài khoản quản trị.';
     showEditor(commentEditor);
     cf.content.focus();
@@ -586,17 +512,16 @@
     const content = cf.content.value.trim();
     const errors = {};
     if (content.length < 3 || content.length > 2000) errors.cContent = 'Bình luận phải từ 3 đến 2000 ký tự.';
-    if (!isEdit && !cf.target.value) errors.cTarget = 'Vui lòng chọn bài viết hoặc bài đăng.';
+    if (!isEdit && !cf.target.value) errors.cTarget = 'Vui lòng chọn bài đăng.';
     Object.entries(errors).forEach(([fieldId, message]) => setError(fieldId, message, commentEditor));
     const firstId = Object.keys(errors)[0];
     if (firstId) { document.getElementById(firstId).focus(); return; }
 
     const body = new FormData();
     body.append('id', cf.id.value);
-    body.append('source', isEdit ? cf.sourceFixed.value : cf.source.value);
+    body.append('source', isEdit ? cf.sourceFixed.value : 'post');
     if (!isEdit) body.append('target_id', cf.target.value);
     body.append('content', content);
-    body.append('status', cf.status.value);
     const saveButton = $('#commentSaveBtn');
     saveButton.disabled = true;
     try {
