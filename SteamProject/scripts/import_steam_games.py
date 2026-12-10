@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+#
+# API_BASE_URL=http://localhost:8000 
+# python3 scripts/import_steam_games.py
 """Fetch Steam AppDetails and create missing catalog games through the Admin API."""
 
 from __future__ import annotations
