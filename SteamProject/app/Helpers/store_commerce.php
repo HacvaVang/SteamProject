@@ -13,6 +13,7 @@ function ensureStoreCommerceTables(): void
     $database->exec(<<<'SQL'
         CREATE TABLE IF NOT EXISTS store_orders (
             order_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            account_id BIGINT UNSIGNED NULL,
             session_key VARCHAR(128) NOT NULL,
             customer_name VARCHAR(120) NOT NULL DEFAULT 'Guest',
             status ENUM('pending', 'processing', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
@@ -20,9 +21,22 @@ function ensureStoreCommerceTables(): void
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             PRIMARY KEY (order_id),
-            KEY idx_store_orders_status_created (status, created_at)
+            KEY idx_store_orders_status_created (status, created_at),
+            KEY idx_store_orders_account_created (account_id, created_at),
+            CONSTRAINT fk_store_orders_account FOREIGN KEY (account_id)
+                REFERENCES users(account_id) ON UPDATE CASCADE ON DELETE SET NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         SQL);
+    $accountColumn = $database->query("SHOW COLUMNS FROM store_orders LIKE 'account_id'")->fetch();
+    if (!is_array($accountColumn)) {
+        $database->exec(
+            'ALTER TABLE store_orders
+             ADD COLUMN account_id BIGINT UNSIGNED NULL AFTER order_id,
+             ADD KEY idx_store_orders_account_created (account_id, created_at),
+             ADD CONSTRAINT fk_store_orders_account FOREIGN KEY (account_id)
+                REFERENCES users(account_id) ON UPDATE CASCADE ON DELETE SET NULL'
+        );
+    }
     $database->exec(<<<'SQL'
         CREATE TABLE IF NOT EXISTS store_carts (
             cart_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -247,8 +261,11 @@ function syncStoreCart(string $sessionKey, string $customerName, array $items): 
     }
 }
 
-function createStoreOrderFromCart(string $sessionKey, string $customerName): int
+function createStoreOrderFromCart(string $sessionKey, string $customerName, int $accountId): int
 {
+    if ($accountId < 1) {
+        throw new InvalidArgumentException('Tài khoản đặt hàng không hợp lệ.');
+    }
     ensureStoreCommerceTables();
     $database = getAppDatabaseConnection();
     $database->beginTransaction();
@@ -283,9 +300,10 @@ function createStoreOrderFromCart(string $sessionKey, string $customerName): int
         }
 
         $database->prepare(
-            "INSERT INTO store_orders (session_key, customer_name, status, total_price)
-             VALUES (:session_key, :customer_name, 'pending', :total_price)"
+            "INSERT INTO store_orders (account_id, session_key, customer_name, status, total_price)
+             VALUES (:account_id, :session_key, :customer_name, 'pending', :total_price)"
         )->execute([
+            ':account_id' => $accountId,
             ':session_key' => $sessionKey,
             ':customer_name' => $customerName,
             ':total_price' => $total,
@@ -447,6 +465,35 @@ function getStoreOrderItemsById(PDO $database, int $orderId): array
     );
     $statement->execute([':order_id' => $orderId]);
     return $statement->fetchAll();
+}
+
+function getStoreOrdersForAccount(int $accountId): array
+{
+    if ($accountId < 1) {
+        throw new InvalidArgumentException('Mã tài khoản không hợp lệ.');
+    }
+
+    ensureStoreCommerceTables();
+    $database = getAppDatabaseConnection();
+    $statement = $database->prepare(
+        'SELECT o.order_id, o.status, o.total_price, o.created_at, o.updated_at,
+                COUNT(i.order_item_id) AS item_count
+         FROM store_orders o
+         LEFT JOIN store_order_items i ON i.order_id = o.order_id
+         WHERE o.account_id = :account_id
+         GROUP BY o.order_id, o.status, o.total_price, o.created_at, o.updated_at
+         ORDER BY o.created_at DESC, o.order_id DESC'
+    );
+    $statement->execute([':account_id' => $accountId]);
+    $orders = $statement->fetchAll();
+    foreach ($orders as &$order) {
+        $order['order_id'] = (int) $order['order_id'];
+        $order['item_count'] = (int) $order['item_count'];
+        $order['total_price'] = (int) round((float) $order['total_price']);
+        $order['items'] = getStoreOrderItemsById($database, $order['order_id']);
+    }
+    unset($order);
+    return $orders;
 }
 
 function updateAdminStoreCartStatus(int $cartId, string $status): bool

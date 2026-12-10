@@ -250,6 +250,7 @@ CREATE TABLE payments (
 -- Session-based cart and checkout records used by the current Store/Admin UI.
 CREATE TABLE store_orders (
   order_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  account_id BIGINT UNSIGNED NULL,
   session_key VARCHAR(128) NOT NULL,
   customer_name VARCHAR(120) NOT NULL DEFAULT 'Guest',
   status ENUM('pending','processing','completed','cancelled') NOT NULL DEFAULT 'pending',
@@ -257,7 +258,10 @@ CREATE TABLE store_orders (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (order_id),
-  KEY idx_store_orders_status_created (status,created_at)
+  KEY idx_store_orders_status_created (status,created_at),
+  KEY idx_store_orders_account_created (account_id,created_at),
+  CONSTRAINT fk_store_orders_account FOREIGN KEY (account_id) REFERENCES users(account_id)
+    ON UPDATE CASCADE ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 CREATE TABLE store_carts (

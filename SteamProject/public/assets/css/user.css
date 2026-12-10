@@ -1,0 +1,376 @@
+.userPage {
+    width: min(1120px, 100%);
+    margin: 0 auto;
+    padding: 38px 20px 64px;
+    color: #e9eef2;
+}
+
+.userPageHeader {
+    margin-bottom: 22px;
+}
+
+.userPageHeader h1 {
+    margin: 3px 0 8px;
+    color: #fff;
+    font-size: clamp(1.7rem, 3vw, 2.25rem);
+}
+
+.userPageHeader > p:last-child,
+.userEyebrow,
+.userCardHeading p,
+.userOrderHeader p,
+.userOrdersEmpty p {
+    color: #a7b2c0;
+}
+
+.userEyebrow {
+    margin: 0;
+    color: #66c0f4;
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+
+.userTabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, .12);
+}
+
+.userTabs a {
+    display: inline-flex;
+    min-height: 42px;
+    align-items: center;
+    padding: 0 15px;
+    border-bottom: 2px solid transparent;
+    color: #c7d5e0;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.userTabs a:hover,
+.userTabs a.is-active {
+    border-bottom-color: #66c0f4;
+    color: #fff;
+}
+
+.userCard {
+    min-width: 0;
+    padding: 24px;
+    border: 1px solid rgba(255, 255, 255, .1);
+    border-radius: 8px;
+    background: rgba(24, 26, 33, .94);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .22);
+}
+
+.userProfileGrid {
+    display: grid;
+    grid-template-columns: minmax(230px, .7fr) minmax(0, 1.7fr);
+    align-items: start;
+    gap: 20px;
+}
+
+.userCardHeading {
+    margin-bottom: 20px;
+}
+
+.userCardHeading h2,
+.userOrdersEmpty h2 {
+    margin: 0 0 6px;
+    color: #fff;
+    font-size: 1.2rem;
+}
+
+.userCardHeading p,
+.userOrdersEmpty p {
+    margin: 0;
+    font-size: .9rem;
+    line-height: 1.55;
+}
+
+.userAvatarPreview {
+    display: grid;
+    width: 112px;
+    height: 112px;
+    margin: 0 auto 22px;
+    overflow: hidden;
+    place-items: center;
+    border: 3px solid rgba(102, 192, 244, .6);
+    border-radius: 50%;
+    background: #263d50;
+    color: #fff;
+    font-size: 2.5rem;
+    font-weight: 700;
+}
+
+.userAvatarPreview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.userForm {
+    display: grid;
+    gap: 12px;
+}
+
+.userFormGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.userField {
+    display: grid;
+    min-width: 0;
+    gap: 7px;
+}
+
+.userFieldFull {
+    grid-column: 1 / -1;
+}
+
+.userLabel {
+    color: #c7d5e0;
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.userLabel span {
+    color: #8f98a0;
+    font-weight: 400;
+}
+
+.userInput,
+.userFileInput {
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 11px;
+    border: 1px solid rgba(255, 255, 255, .13);
+    border-radius: 4px;
+    background: #111923;
+    color: #e9eef2;
+    font: inherit;
+}
+
+.userInput:focus,
+.userFileInput:focus-visible {
+    border-color: #66c0f4;
+    outline: 2px solid rgba(102, 192, 244, .25);
+}
+
+.userFileInput {
+    padding: 7px;
+    font-size: .82rem;
+}
+
+.userPrimaryButton,
+.userSecondaryButton {
+    display: inline-flex;
+    min-height: 42px;
+    align-items: center;
+    justify-content: center;
+    padding: 9px 16px;
+    border: 0;
+    border-radius: 4px;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.userPrimaryButton {
+    background: linear-gradient(90deg, #06bfff, #2d73ff);
+}
+
+.userPrimaryButton:hover {
+    filter: brightness(1.1);
+}
+
+.userSecondaryButton {
+    border: 1px solid rgba(255, 255, 255, .18);
+    background: #263342;
+}
+
+.userFormActions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 6px;
+}
+
+.userLogoutForm {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 18px;
+}
+
+.userMessage {
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border-radius: 5px;
+}
+
+.userMessageError {
+    border: 1px solid rgba(255, 107, 107, .35);
+    background: rgba(120, 35, 35, .28);
+    color: #ffc0c0;
+}
+
+.userMessageSuccess {
+    border: 1px solid rgba(107, 220, 147, .3);
+    background: rgba(31, 92, 54, .25);
+    color: #b6f3c9;
+}
+
+.userOrdersList {
+    display: grid;
+    gap: 16px;
+}
+
+.userOrdersEmpty {
+    display: grid;
+    justify-items: start;
+    gap: 14px;
+}
+
+.userOrderHeader,
+.userOrderFooter,
+.userOrderItem {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.userOrderHeader {
+    padding-bottom: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, .1);
+}
+
+.userOrderHeader h2 {
+    margin: 0 0 5px;
+    color: #fff;
+    font-size: 1.05rem;
+}
+
+.userOrderHeader p {
+    margin: 0;
+    font-size: .85rem;
+}
+
+.userOrderStatus {
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(102, 192, 244, .15);
+    color: #9bd8ff;
+    font-size: .8rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.userOrderStatus.status-completed {
+    background: rgba(81, 185, 116, .16);
+    color: #9fe2b5;
+}
+
+.userOrderStatus.status-cancelled {
+    background: rgba(220, 91, 91, .16);
+    color: #ffaaaa;
+}
+
+.userOrderItems {
+    display: grid;
+    gap: 11px;
+    padding: 16px 0;
+}
+
+.userOrderItem {
+    color: #d7e0e8;
+}
+
+.userOrderItem small {
+    margin-left: 6px;
+    color: #9aa8b6;
+}
+
+.userOrderItem strong,
+.userOrderFooter strong {
+    color: #fff;
+    white-space: nowrap;
+}
+
+.userOrderFooter {
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, .1);
+    color: #a7b2c0;
+    font-size: .9rem;
+}
+
+@media (max-width: 760px) {
+    .userProfileGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .userAvatarCard {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 112px;
+        align-items: center;
+        column-gap: 18px;
+    }
+
+    .userAvatarCard .userCardHeading {
+        grid-column: 1 / -1;
+    }
+
+    .userAvatarPreview {
+        grid-column: 2;
+        grid-row: 2 / span 2;
+        margin: 0 auto;
+    }
+
+    .userAvatarCard .userForm {
+        grid-column: 1;
+        grid-row: 2 / span 2;
+    }
+}
+
+@media (max-width: 520px) {
+    .userPage {
+        padding: 26px 14px 44px;
+    }
+
+    .userCard {
+        padding: 18px;
+    }
+
+    .userFormGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .userFieldFull {
+        grid-column: auto;
+    }
+
+    .userAvatarCard {
+        display: block;
+    }
+
+    .userAvatarPreview {
+        margin: 0 auto 20px;
+    }
+
+    .userOrderHeader,
+    .userOrderFooter {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .userOrderItem {
+        align-items: flex-start;
+    }
+}

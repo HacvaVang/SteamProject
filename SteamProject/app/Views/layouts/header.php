@@ -12,6 +12,7 @@ $routeNames = [
   '/products' => 'products',
   '/product' => 'product',
   '/cart' => 'cart',
+  '/user/orders' => 'user',
   '/login' => 'login',
   '/register' => 'register',
   '/admin/products' => 'admin_products',

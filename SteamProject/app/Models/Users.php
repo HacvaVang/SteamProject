@@ -41,9 +41,11 @@ class User
     {
         $statement = $this->database->prepare(
             'SELECT u.account_id, u.user_name, u.email, u.phone_number, u.password_hash,
-                    u.display_name, u.status, r.role_key
+                    u.display_name, u.avatar_media_id, m.storage_path AS avatar_url,
+                    u.status, r.role_key
              FROM users u
              JOIN roles r ON r.role_id = u.role_id
+             LEFT JOIN media m ON m.media_id = u.avatar_media_id
              WHERE u.account_id = :account_id
              LIMIT 1'
         );
@@ -120,6 +122,90 @@ class User
             ':password_hash' => (string) $data['password_hash'],
             ':account_id' => $id,
         ]);
+    }
+
+    public function updateAvatar(int $id, array $media): ?string
+    {
+        if ($id < 1) {
+            throw new InvalidArgumentException('Mã tài khoản không hợp lệ.');
+        }
+
+        $this->database->beginTransaction();
+        try {
+            $currentStatement = $this->database->prepare(
+                'SELECT u.avatar_media_id, m.uploaded_by, m.storage_path
+                 FROM users u
+                 LEFT JOIN media m ON m.media_id = u.avatar_media_id
+                 WHERE u.account_id = :account_id
+                 FOR UPDATE'
+            );
+            $currentStatement->execute([':account_id' => $id]);
+            $current = $currentStatement->fetch();
+            if (!is_array($current)) {
+                throw new RuntimeException('Không tìm thấy tài khoản để cập nhật ảnh đại diện.');
+            }
+
+            $mediaId = $current['avatar_media_id'] === null
+                ? null
+                : (int) $current['avatar_media_id'];
+            $oldPath = null;
+            if ($mediaId !== null && (int) ($current['uploaded_by'] ?? 0) === $id) {
+                $oldPath = (string) ($current['storage_path'] ?? '');
+                $saveMedia = $this->database->prepare(
+                    'UPDATE media
+                     SET storage_path = :storage_path,
+                         original_name = :original_name,
+                         mime_type = :mime_type,
+                         file_size = :file_size,
+                         width = :width,
+                         height = :height,
+                         alt_text = :alt_text
+                     WHERE media_id = :media_id'
+                );
+                $saveMedia->execute([
+                    ':storage_path' => (string) $media['storage_path'],
+                    ':original_name' => (string) $media['original_name'],
+                    ':mime_type' => (string) $media['mime_type'],
+                    ':file_size' => (int) $media['file_size'],
+                    ':width' => (int) $media['width'],
+                    ':height' => (int) $media['height'],
+                    ':alt_text' => (string) $media['alt_text'],
+                    ':media_id' => $mediaId,
+                ]);
+            } else {
+                $saveMedia = $this->database->prepare(
+                    'INSERT INTO media
+                        (uploaded_by, storage_disk, storage_path, original_name, mime_type,
+                         file_size, width, height, alt_text)
+                     VALUES
+                        (:uploaded_by, \'local\', :storage_path, :original_name, :mime_type,
+                         :file_size, :width, :height, :alt_text)'
+                );
+                $saveMedia->execute([
+                    ':uploaded_by' => $id,
+                    ':storage_path' => (string) $media['storage_path'],
+                    ':original_name' => (string) $media['original_name'],
+                    ':mime_type' => (string) $media['mime_type'],
+                    ':file_size' => (int) $media['file_size'],
+                    ':width' => (int) $media['width'],
+                    ':height' => (int) $media['height'],
+                    ':alt_text' => (string) $media['alt_text'],
+                ]);
+                $mediaId = (int) $this->database->lastInsertId();
+            }
+
+            $updateUser = $this->database->prepare(
+                'UPDATE users SET avatar_media_id = :media_id WHERE account_id = :account_id'
+            );
+            $updateUser->execute([':media_id' => $mediaId, ':account_id' => $id]);
+            $this->database->commit();
+            return $oldPath;
+        } catch (Throwable $error) {
+            if ($this->database->inTransaction()) {
+                $this->database->rollBack();
+            }
+            throw $error;
+        }
     }
 
     private function exists(string $column, string $value): bool
