@@ -7,6 +7,7 @@ $adminNav = [
     'settings' => ['Thông tin trang', '/admin/settings', 'settings'],
     'about'    => ['Trang About', '/admin/about', 'settings'],
     'contacts' => ['Liên hệ khách hàng', '/admin/contacts', 'contacts'],
+    'users'    => ['Thành viên', '/admin/users', 'contacts'],
     'products' => ['Sản phẩm', '/admin/products', 'grid'],
     'news'     => ['Tin tức', '/admin/news', 'news'],
     'qa'       => ['Q&A', '/admin/qa', 'chat'],

@@ -45,8 +45,14 @@ $isActive = static function (string $route) use ($currRoute): bool {
       <?php
         $loggedInUser = $loggedInUser ?? currentAuthenticatedUser();
         $isLoggedIn = !empty($loggedInUser);
+        $userDisplayName = $isLoggedIn
+          ? (string) (is_array($loggedInUser) ? ($loggedInUser['name'] ?? $loggedInUser['username'] ?? 'User') : ($loggedInUser ?: 'User'))
+          : '';
+        $userAvatarUrl = $isLoggedIn && is_array($loggedInUser)
+          ? trim((string) ($loggedInUser['avatar_url'] ?? ''))
+          : '';
         $userLabel = $isLoggedIn
-          ? htmlspecialchars((string) (is_array($loggedInUser) ? ($loggedInUser['name'] ?? $loggedInUser['username'] ?? 'User') : ($loggedInUser ?: 'User')), ENT_QUOTES, 'UTF-8')
+          ? htmlspecialchars($userDisplayName, ENT_QUOTES, 'UTF-8')
           : 'Đăng nhập';
         $userHref = $isLoggedIn ? '/user' : '/login';
         $userRouteKey = $isLoggedIn ? 'user' : 'login';
@@ -69,7 +75,14 @@ $isActive = static function (string $route) use ($currRoute): bool {
           class="navbar-link<?= $isActive($userRouteKey) ? ' is-active' : '' ?>"
           data-auth-link
         >
-          <?= $userLabel ?>
+          <?php if ($isLoggedIn): ?>
+            <?php if ($userAvatarUrl !== ''): ?>
+              <img class="navbar-user-avatar" src="<?= e($userAvatarUrl) ?>" alt="">
+            <?php else: ?>
+              <span class="navbar-user-avatar navbar-user-avatar-fallback" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($userDisplayName, 0, 1, 'UTF-8'), 'UTF-8')) ?></span>
+            <?php endif; ?>
+          <?php endif; ?>
+          <span class="navbar-user-name"><?= $userLabel ?></span>
         </a>
       </li>
 
