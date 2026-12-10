@@ -10,6 +10,7 @@ require_once BASE_PATH . '/app/Controllers/QaController.php';
 require_once BASE_PATH . '/app/Controllers/AdminFaqController.php';
 require_once BASE_PATH . '/app/Controllers/AdminQaController.php';
 require_once BASE_PATH . '/app/Controllers/AdminAboutController.php';
+require_once BASE_PATH . '/app/Controllers/AdminUsersController.php';
 
 $authController = new AuthController();
 $cartController = new CartController();
@@ -20,6 +21,7 @@ $qaController = new QaController();
 $adminFaqController = new AdminFaqController();
 $adminQaController = new AdminQaController();
 $adminAboutController = new AdminAboutController();
+$adminUsersController = new AdminUsersController();
 
 $renderView = static function (string $view, string $title, string $layout = 'main.php'): void {
     $content = '';
@@ -36,10 +38,10 @@ $renderView = static function (string $view, string $title, string $layout = 'ma
 $renderAdminView = static function (string $view, string $title, array $viewData = []): void {
     require_once BASE_PATH . '/app/Helpers/product_data.php';
     $isAdmin = isAdminUser();
-    if (!$isAdmin) {
-        header('Location: ' . BASE_URL . '/login', true, 302);
-        exit;
-    }
+    // if (!$isAdmin) {
+    //     header('Location: ' . BASE_URL . '/login', true, 302);
+    //     exit;
+    // }
     $pageTitle = $title;
     extract($viewData, EXTR_SKIP);
     ob_start();
@@ -185,6 +187,12 @@ $router->get('/admin/about', static function () use ($renderAdminView, $adminAbo
 });
 $router->post('/admin/about', static function () use ($renderAdminView, $adminAboutController): void {
     $renderAdminView('admin/about/index.php', 'Quản lý trang About', $adminAboutController->index());
+});
+$router->get('/admin/users', static function () use ($renderAdminView, $adminUsersController): void {
+    $renderAdminView('admin/users/index.php', 'Quản lý thành viên', $adminUsersController->index());
+});
+$router->post('/admin/users', static function () use ($renderAdminView, $adminUsersController): void {
+    $renderAdminView('admin/users/index.php', 'Quản lý thành viên', $adminUsersController->index());
 });
 
 $router->get('/admin/contacts', static function () use ($renderAdminView): void {

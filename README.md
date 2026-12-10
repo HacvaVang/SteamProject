@@ -357,12 +357,21 @@ unless `DEMO_PASSWORD` is explicitly provided in the environment.
 
 ```bash
 cd SteamProject
-export API_BASE_URL=http://127.0.0.1:8000
+export API_BASE_URL=http://localhost:8000
 export DEMO_USERNAME=my_registered_user
 python3 scripts/api_demo.py product --search "counter strike"
+python3 scripts/api_demo.py product --search "counter strike" --search "indie"
 python3 scripts/api_demo.py cart --game-id 1 --quantity 2
+python3 scripts/api_demo.py cart --item 1:2 --item 2:1
 python3 scripts/api_demo.py order --game-id 1 --quantity 1
+python3 scripts/api_demo.py order --item 1:1 --item 2:3
 ```
+
+For `cart` and `order`, repeat `--item GAME_ID:QUANTITY` to send several
+products in one cart. Each quantity must be 1--99; repeated game IDs are
+combined and their total must not exceed 99. The older `--game-id` and
+`--quantity` options remain supported. Repeat `--search` to query several
+product searches in one run.
 
 To demonstrate Admin writes, set `DEMO_USERNAME` to an account promoted by the
 CLI command above. `admin-product` creates or updates the stable “API Demo
@@ -373,7 +382,11 @@ back to verify the database change:
 export DEMO_USERNAME=my_admin_user
 python3 scripts/api_demo.py --reauth admin-product --price 12345
 python3 scripts/api_demo.py admin-order
+```
 
+To import the Steam catalog, run:
+
+```bash
 API_BASE_URL=http://localhost:8000 
 python3 scripts/import_steam_games.py
 ```
