@@ -20,7 +20,9 @@ $routeNames = [
   '/news/detail' => 'news_detail',
   '/about' => 'about',
   '/faq' => 'faq',
+  '/faq/detail' => 'faq',
   '/qa' => 'qa',
+  '/qa/detail' => 'qa',
   '/user' => 'user',
   '/contact' => 'contact',
 ];
