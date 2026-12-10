@@ -373,6 +373,9 @@ back to verify the database change:
 export DEMO_USERNAME=my_admin_user
 python3 scripts/api_demo.py --reauth admin-product --price 12345
 python3 scripts/api_demo.py admin-order
+
+API_BASE_URL=http://localhost:8000 
+python3 scripts/import_steam_games.py
 ```
 
 Each command reports the authenticated account and never prints the cookie
