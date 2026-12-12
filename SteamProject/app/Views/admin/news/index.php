@@ -155,11 +155,6 @@ $adminActionsHtml = ob_get_clean();
               <textarea id="pBody" rows="12" maxlength="10000" placeholder="10–10.000 ký tự. Dòng bắt đầu bằng &quot;## &quot; là tiêu đề mục, dòng bắt đầu bằng &quot;- &quot; là gạch đầu dòng."></textarea>
               <p class="adminFieldError" data-error-for="pBody" role="alert"></p>
             </div>
-            <div class="adminField" id="pVideoField">
-              <label for="pVideo">Liên kết video (tùy chọn)</label>
-              <input id="pVideo" type="url" maxlength="500" placeholder="https://...">
-              <p class="adminFieldError" data-error-for="pVideo" role="alert"></p>
-            </div>
           </div>
           <aside class="adminNewsSide" aria-label="Thiết lập bài đăng">
             <section class="adminSideCard">
@@ -173,7 +168,7 @@ $adminActionsHtml = ob_get_clean();
           </aside>
         </div>
         <div class="adminFormFooter">
-          <span class="adminFormHint">Ảnh đính kèm của bài đăng do thành viên tải lên được giữ nguyên khi sửa.</span>
+          <span class="adminFormHint">Khi sửa, tác giả gốc của bài đăng được giữ nguyên.</span>
           <div class="adminRowActions">
             <button type="button" class="adminButton adminButtonSecondary" data-editor-cancel>Hủy</button>
             <button type="submit" class="adminButton adminButtonPrimary" id="postSaveBtn">Lưu bài đăng</button>

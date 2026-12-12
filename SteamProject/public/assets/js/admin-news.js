@@ -1,11 +1,10 @@
 (() => {
   'use strict';
 
-  /* Community posts and comments are loaded and saved through the PHP/MariaDB API.
-     Editorial articles are only kept (read-only) to label and target article comments. */
+  /* Community posts and comments (on posts and on news articles) are loaded and saved
+     through the PHP/MariaDB API. */
   let GAMES = [];
   const PAGE_SIZE = 5;
-  let articles = [];
   let comments = [];
   let posts = [];
   let postComments = [];
@@ -34,7 +33,6 @@
 
   async function loadDatabaseData() {
     const data = await api('/admin/news/data');
-    articles = data.articles || [];
     comments = data.comments || [];
     posts = data.posts || [];
     postComments = data.postComments || [];
@@ -133,16 +131,11 @@
   }
 
   /* ------------------------------ comments --------------------------- */
-  function articleTitle(id) {
-    const a = articles.find((x) => x.id === id);
-    return a ? a.title : 'Bài viết đã xóa';
-  }
-
   /* Article comments and community-post comments merged into one list per product. */
   function allComments() {
     const fromArticles = comments.map((c) => ({
       key: 'a' + c.id, source: 'article', id: c.id, targetId: c.articleId, gameId: c.gameId, user: c.user, text: c.text,
-      date: String(c.date || '').slice(0, 16), title: articleTitle(c.articleId)
+      date: String(c.date || '').slice(0, 16), title: c.articleTitle
     }));
     const fromPosts = postComments.map((c) => ({
       key: 'p' + c.id, source: 'post', id: c.id, targetId: c.postId, gameId: c.gameId, user: c.user, text: c.text,
@@ -413,7 +406,7 @@
 
   /* ------------------------ community post editor -------------------- */
   const pf = {
-    id: $('#pId'), title: $('#pTitle'), body: $('#pBody'), video: $('#pVideo'), game: $('#pGame')
+    id: $('#pId'), title: $('#pTitle'), body: $('#pBody'), game: $('#pGame')
   };
 
   function openPostEditor(id) {
@@ -422,7 +415,6 @@
     pf.id.value = post ? post.id : '';
     pf.title.value = post ? post.title : '';
     pf.body.value = post ? post.body : '';
-    pf.video.value = post ? post.video : '';
     pf.game.value = post ? String(post.gameId) : (state.game || (GAMES[0] ? String(GAMES[0].game_id) : ''));
     $('#postEditorHeading').textContent = post ? `Chỉnh sửa bài đăng #${post.id}` : 'Thêm bài đăng';
     showEditor(postEditor);
@@ -434,11 +426,9 @@
     const errors = {};
     const title = pf.title.value.trim();
     const body = pf.body.value.trim();
-    const video = pf.video.value.trim();
     if (title.length < 5 || title.length > 150) errors.pTitle = 'Tiêu đề phải từ 5 đến 150 ký tự.';
     if (body.length < 10 || body.length > 10000) errors.pBody = 'Nội dung phải từ 10 đến 10.000 ký tự.';
     if (!pf.game.value || !GAMES.some((game) => String(game.game_id) === pf.game.value)) errors.pGame = 'Vui lòng chọn game.';
-    if (video && !/^https?:\/\//i.test(video)) errors.pVideo = 'Liên kết video phải bắt đầu bằng http:// hoặc https://.';
     Object.entries(errors).forEach(([fieldId, message]) => setError(fieldId, message, postEditor));
     const firstId = Object.keys(errors)[0];
     if (firstId) document.getElementById(firstId).focus();
@@ -454,7 +444,6 @@
     body.append('game_id', pf.game.value);
     body.append('title', pf.title.value.trim());
     body.append('body', pf.body.value.trim());
-    body.append('video', pf.video.value.trim());
     const saveButton = $('#postSaveBtn');
     saveButton.disabled = true;
     try {
